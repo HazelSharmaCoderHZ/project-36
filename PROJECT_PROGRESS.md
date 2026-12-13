@@ -1,77 +1,62 @@
-# Project 36 — Day 1 Progress
+﻿# Vibly — Project 36 Progress
 
-## Day 2 — Phase A status
-
-- [x] Replaced the foundation landing page with a responsive social feed interface.
-- [x] Centralized app name, tagline, and palette in `src/brand.js`.
-- [x] Added reusable Sidebar, MobileNavigation, Feed, PostCard, Avatar, SuggestedUsers, CreatePost, and backend DevStatus components.
-- [x] Added Lucide React icons and locally stored original SVG demo feed/profile artwork. Asset provenance is documented in `docs/demo-assets.md`.
-- [x] Added responsive desktop sidebar/feed/suggestions layout and compact mobile header/feed/fixed bottom navigation.
-- [x] Added labeled preview navigation, composer with BeforePost preview entry point, and CommentPilot preview entry point on the current user's post.
-- [x] Added report and block entry points in post options.
-- [x] Preserved the real frontend request to the existing FastAPI health endpoint.
-- [ ] Browser viewport checks at 375px, 768px, and 1440px (browser session could not be established: port 5173 is occupied by a process serving an unavailable/timeout response).
-- [ ] Confirm API status visually while running the app in a browser.
-
-### Phase A verification
-
-- Backend: no changes made.
-- Automated backend tests: passed, 1 test, using `.venv\Scripts\python.exe -m pytest`.
-- Frontend production build: passed using `npm run build` (Vite 7.3.8; 2,236 modules transformed).
-- Backend health endpoint: independently responded with `{"status":"ok","service":"project-36-api"}`.
-- Responsive browser checks at 375px, 768px, and 1440px and visual frontend API-status check: not completed. Chrome and Edge are installed, but no browser automation package is present and an occupied Vite port prevented establishing the local page for inspection.
-- No public messaging, real user discovery, or external AI calls were added. Feed identities are fictional. Likes, follows, comments, saving, and posting are local preview interactions only and are not persisted.
-- The Starlette TestClient deprecation warning from Day 1 remains a known issue.
-
-## Project identity and objectives
+## Project identity and constraints
 
 - Academic project: **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**.
-- Working product name: **Vibly**. This is provisional pending commercial name clearance.
+- Provisional working product name: **Vibly**, pending commercial name clearance.
 - Tagline: **Share better. Connect smarter.**
-- Product direction: an Instagram-inspired social media application.
-- Design direction: clean white UI with `#635BDB` as the primary accent colour.
-- Essential social features: image-based posts, profiles, likes, comments, follows, and user search.
+- Instagram-inspired social application, white UI, primary accent `#635BDB`.
+- Essential planned features: image posts, profiles, likes, comments, follows, and user search.
 - Core AI differentiators: BeforePost and CommentPilot.
-- Constraints: ₹0 budget, 30 days at 90 minutes per day (45 hours total), sole developer, Windows, 16 GB RAM, Intel UHD Graphics 620, CPU-first ML, no paid APIs or Hadoop.
+- ₹0 budget; 30 days at 90 minutes/day; sole developer; Windows; 16 GB RAM; Intel UHD Graphics 620; CPU-first ML; no paid APIs or Hadoop.
 
-These are project objectives. Social features and AI differentiators have not been implemented in the Day 1 foundation.
+## Day 1 — Foundation
 
-## Day 1 tasks
+- [x] React + Vite JavaScript app with Tailwind CSS v4.
+- [x] FastAPI `/api/health` route and local CORS.
+- [x] Real frontend health fetch and backend endpoint test.
+- [x] Windows setup notes, `.gitignore`, `.env.example`, and project directories.
 
-- [x] Inspect the repository and available runtime versions.
-- [x] Create the React + Vite JavaScript application.
-- [x] Configure Tailwind CSS v4 using its Vite plugin and CSS import.
-- [x] Create the FastAPI application and `/api/health` endpoint.
-- [x] Configure local CORS for the Vite development origins.
-- [x] Add a frontend request that displays the actual backend health response.
-- [x] Add project directories, Windows setup documentation, and environment examples.
-- [x] Add an automated backend health endpoint test.
-- [x] Install project-local dependencies and run the test and production build.
-- [ ] Manually verify browser connection, disconnection, and reconnection states.
+## Day 2 — Phase A: Frontend interface
 
-## Pending features
+- [x] Replaced the foundation landing page with the responsive social feed preview.
+- [x] Centralized product branding and preview content.
+- [x] Added reusable Sidebar, MobileNavigation, Feed, PostCard, Avatar, SuggestedUsers, CreatePost, and DevStatus components with Lucide icons.
+- [x] Added original local SVG feed imagery and avatars with provenance documentation.
+- [x] Added BeforePost and CommentPilot preview entry points and report/block controls.
+- [x] Kept unfinished navigation clearly labeled; no public messaging or real user discovery.
+- [ ] Browser viewport checks at 375px, 768px, and 1440px. Earlier attempt was blocked by an occupied Vite port.
 
-- Image-based posts, profiles, likes, comments, follows, and user search
-- BeforePost and CommentPilot workflows
-- Authentication, persistence, and social platform integrations
-- Data ingestion and privacy-aware data handling
-- Sentiment and opinion mining models, evaluation, and CPU performance profiling
-- Big-data or federated-learning implementation, only if later justified by scope
-- Expanded API and frontend test coverage
-- Commercial clearance for the provisional Vibly name
+## Day 2 — Phase B: Database foundation
 
-## Verification status
+- [x] Centralized eight fictional identities and synthetic preview posts in `src/brand.js`: Aryan Chaudhary (`aryanch`), Nishtha Sharma (`nishthasharma`), Yash Mathur (`yashmathur`), Alok Pal (`alokpal`), Shreya Saravanan (`shreyasaravanan`), Avni Bansal (`avnibansal`), Palak Jain (`palakjain`), and Neha Satish (`nehasatish`).
+- [x] Added fictional biographies and original local avatar illustrations; the preview data is not sent to or persisted by the API.
+- [x] Added SQLAlchemy 2.x SQLite engine/session configuration and Alembic migrations.
+- [x] Added User, Post, Comment, Like, Follow, SavedPost, Report, Block, and future AnalysisResult models.
+- [x] Added primary/foreign keys, timestamps, indexes, username/email and relationship uniqueness constraints, and self-follow/self-block checks.
+- [x] Enabled SQLite foreign key enforcement in application and migration connections.
+- [x] Applied the initial Alembic migration to the default local database. It contains the schema only: zero users and zero posts.
+- [x] Added automated migration/schema, persistence, FK, duplicate relationship, self-relation, username/email uniqueness, and health tests using isolated temporary SQLite files.
+- [x] Documented Windows setup and migration commands in README.md.
 
-- Repository/environment inspection: complete. The repository initially contained only a README. Available versions included Node.js v22.15.0, npm 11.3.0, and Python 3.11.9.
-- Project-local dependency installation: complete in `node_modules/` and `.venv/`; no global packages or system settings were changed.
-- Automated backend health test: **passed**, 1 test (`.venv\Scripts\python.exe -m pytest`). The endpoint returned the expected `status` and `service` fields through FastAPI's TestClient.
-- Frontend production build: **passed**, Vite 7.3.8 (`npm run build`).
-- Manual browser connection test: **not verified**. Starting the frontend and backend together timed out in this environment.
-- Manual disconnection test: **not verified**; no browser check with the backend stopped was completed.
-- Manual reconnection test: **not verified**; no browser check after restarting the backend was completed.
-- CORS/browser behavior: **not verified** in a live browser session.
+## Verification results
 
-## Known issues and blockers
+- Python: 3.11.9; installed project-local SQLAlchemy 2.1.10 and Alembic 1.20.1.
+- Alembic `upgrade head`: passed for the default local database and for isolated test databases.
+- Alembic `current`: verified the default database is at revision `f27b86fdd538` (head); `alembic check` reports no new upgrade operations.
+- Default local database schema: verified `alembic_version`, `users`, `posts`, `comments`, `likes`, `follows`, `saved_posts`, `reports`, `blocks`, and `analysis_results`; user and post counts both 0.
+- Backend suite: **6 passed**, using `.venv\Scripts\python.exe -m pytest`.
+- Frontend production build: **passed**, Vite 7.3.8, using `npm run build`.
+- `git diff --check`: passed.
+- Starlette TestClient emits a known deprecation warning about using httpx with `starlette.testclient`; tests pass.
+- Browser checks at 375px, 768px, and 1440px and a visual frontend/API status check remain unverified.
 
-- Pytest passes with a Starlette deprecation warning: using `httpx` with `starlette.testclient` is deprecated; the warning recommends `httpx2`. Keep this visible and revisit compatibility when updating dependencies.
-- The three manual connection-state checks and live CORS behavior remain unverified because the local services did not become ready together in this environment.
+## Not implemented / next work
+
+- Registration, login, password hashing flow, public discovery, and social API endpoints.
+- Persisted feed interactions, upload/storage, moderation workflows, or external social integrations.
+- Sentiment/opinion model implementation and evaluation; AnalysisResult is schema foundation only.
+- Responsive browser QA and accessible interaction review.
+- Commercial clearance for the provisional Vibly name.
+
+No real accounts or demo identities were inserted in the database. Nothing has been committed or pushed.

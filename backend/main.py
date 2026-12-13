@@ -2,6 +2,9 @@ import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+
+from backend.database.config import engine
 
 app = FastAPI(title="Project 36 API", version="0.1.0")
 
@@ -22,4 +25,6 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
+    with engine.connect() as connection:
+        connection.execute(text("SELECT 1"))
     return {"status": "ok", "service": "project-36-api"}

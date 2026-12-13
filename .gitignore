@@ -43,6 +43,9 @@ dataset/
 *.parquet
 *.sqlite3
 *.db
+*.sqlite
+data/*.db
+data/*.sqlite*
 *.joblib
 *.pkl
 *.pt
