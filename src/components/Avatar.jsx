@@ -1,1 +1,1 @@
-export default function Avatar({src,name,size=''}) { return <span className={'avatar '+size}><img src={src} alt=""/><span className="sr-only">{name}</span></span> }
+export default function Avatar({src,name,size=''}) { const initials=(name||'V').split(/\s+/).slice(0,2).map(part=>part[0]).join('').toUpperCase(); return <span className={'avatar '+size}>{src?<img src={src} alt=""/>:<span className="avatar-initials" aria-hidden="true">{initials}</span>}<span className="sr-only">{name}</span></span> }

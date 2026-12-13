@@ -4,16 +4,14 @@
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image-based posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. This repository currently provides a frontend preview and a FastAPI/SQLite persistence foundation; it does not implement registration, login, social API endpoints, or AI inference.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The current frontend contains an authenticated social UI preview with fictional posts; the backend provides session authentication and SQLite persistence. Social publishing, discovery, AI inference, and password recovery are not implemented.
 
-## Project constraints
+## Constraints
 
-- Budget: ₹0; no paid APIs or services
-- Schedule: 30 days at 90 minutes per day (45 hours)
-- Team: sole developer
-- Development environment: Windows, 16 GB RAM, Intel UHD Graphics 620
-- ML approach: CPU-first
-- Hadoop is outside the current scope
+- Budget ₹0; no paid APIs or services
+- 30 days at 90 minutes per day (45 hours total), sole developer
+- Windows, 16 GB RAM, Intel UHD Graphics 620; CPU-first ML
+- No Hadoop
 
 ## Requirements
 
@@ -33,89 +31,95 @@ python -m pip install -r backend\requirements.txt
 npm install
 ```
 
-If PowerShell blocks activation, invoke the virtual environment executable directly, for example `\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt`. Project dependencies are local; no global package or system setting is required.
+If PowerShell blocks activation, invoke `.venv\Scripts\python.exe` directly. Project dependencies are local; no global packages or system settings are required.
 
-## Database configuration and migrations
+## Database setup
 
-The backend uses SQLite, SQLAlchemy 2.x, and Alembic. By default, the local SQLite database path is `data/vibly.db`. The database is not created or seeded during installation. Set `DATABASE_PATH` before migration or server startup to select another file:
+SQLite uses SQLAlchemy 2.x and Alembic. The default path is `data/vibly.db`; `DATABASE_PATH` can point to another file. Configure and migrate before starting the API:
 
 ```powershell
 $env:DATABASE_PATH = "data\vibly.db"
-```
-
-Create or update the configured local schema:
-
-```powershell
 python -m alembic upgrade head
-```
-
-Review the current revision:
-
-```powershell
 python -m alembic current
 ```
 
-To use the optional backend sample environment file, copy it and start Uvicorn with dotenv loading enabled:
+The migration creates the schema only. It does not create accounts or seed demo content. The default local database currently contains zero users and posts. Frontend sample identities and posts are centralized in `src/brand.js`, are labeled fictional in the UI, and are never sent to or stored by the backend.
+
+## Authentication configuration
+
+### One-time local authentication setup
+
+Create a persistent local environment file and generate a random 48-byte JWT signing secret into it. Run these commands once from the project directory; the secret is written directly to the ignored file and is not printed:
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
-python -m alembic upgrade head
-python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --env-file backend\.env
+.\.venv\Scripts\python.exe -c "from pathlib import Path; import secrets; p=Path(r'backend\.env'); t=p.read_text(encoding='utf-8-sig'); marker='VIBLY_JWT_SECRET='; assert t.count(marker)==1; p.write_text(t.replace(marker, marker+secrets.token_urlsafe(48), 1), encoding='utf-8')"
 ```
 
-The sample sets `DATABASE_PATH=data/vibly.db` and local CORS origins. `backend/.env` is ignored by Git.
+Keep `backend/.env` private and do not commit or share it. It is ignored by Git. `backend/.env.example` contains placeholders only. Uvicorn loads the local settings from `backend/.env` when started with `--env-file`; the signing secret therefore persists across API restarts. If you intentionally need to rotate it, rerun the one-time setup with a fresh local file; existing sessions will then stop validating.
 
-The initial migration creates users, posts, comments, likes, follows, saved posts, reports, blocks, and analysis results. It inserts no users or demo content. The frontend demo identities are fictional preview data in `src/brand.js` and are not sent to or stored in the backend.
+The local file sets `APP_ENV=development`, `AUTH_COOKIE_SECURE=false` for HTTP localhost, `AUTH_COOKIE_SAMESITE=lax`, and explicit localhost `CORS_ORIGINS`. Production requirements remain strict: `APP_ENV=production` forces Secure cookies, production must set a strong `VIBLY_JWT_SECRET` and explicit trusted `CORS_ORIGINS`, and wildcard origins are rejected. Authentication is never disabled when configuration is missing; requests requiring a session fail with 503 until a valid secret is configured.
 
-SQLite enables foreign key enforcement on application and migration connections. Generated database files are ignored by Git. The user model stores a `password_hash` field only; no password or authentication endpoints are implemented.
+Authentication returns a safe user profile and sets a 30-minute JWT session cookie (`HttpOnly`, `SameSite=Lax`; `Secure` is forced in production). A separate CSRF cookie/token is required with the `X-CSRF-Token` header for registration, login, and logout. Credentialed CORS accepts only explicitly configured origins.
+
+Passwords are hashed with Argon2id. Login failures are rate-limited to five requests per source IP per minute in each API process. No password, email, hash, or JWT is returned in the public profile response. Email verification and password recovery are not implemented, and no email delivery service is configured.
 
 ## Run locally
 
-Run the API in one PowerShell window after migrating:
+For each new local database, run migrations from the project directory:
 
 ```powershell
-python -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m alembic upgrade head
 ```
 
-Run the frontend in another:
+Start the API in one PowerShell window. The `--env-file` option loads the persistent local secret and other settings on every start:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --env-file backend\.env
+```
+
+In another PowerShell window, start the frontend:
 
 ```powershell
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173>. The development status indicator requests `GET http://127.0.0.1:8000/api/health`; the endpoint checks database connectivity and returns JSON status. Local CORS defaults to `127.0.0.1:5173` and `localhost:5173`. Configure `CORS_ORIGINS` as a comma-separated list if the frontend uses other local origins.
+Open <http://127.0.0.1:5173>. Unauthenticated visitors see login or registration. After authentication, the browser restores the account with `GET /api/auth/me`; logout clears the browser's session cookie. For later restarts, use the API command again; do not regenerate the secret unless you intend to invalidate existing sessions.
+
+Auth routes:
+
+- `GET /api/auth/csrf` — issue a CSRF token for a trusted frontend origin
+- `POST /api/auth/register`
+- `POST /api/auth/login`
+- `POST /api/auth/logout`
+- `GET /api/auth/me`
+
+Sessions expire after 30 minutes and there is no refresh token. Logout removes the browser cookie; as JWTs are stateless, a separately copied token cannot be revoked and remains usable only until its expiry. Login rate limits are process-local and reset when the API restarts. Use a shared rate-limit store and token revocation if deployment later needs multi-worker enforcement or immediate revocation.
+
+The authenticated feed labels its sample identities and posts as fictional preview data. Search, follow, likes, comments, saving, posting, BeforePost, CommentPilot, and report/block actions are not connected to backend endpoints. No public messaging or user discovery is enabled. Email verification and password recovery are not available.
 
 ## Verify
 
 ```powershell
 python -m pytest
 npm run build
+git diff --check
 ```
 
-Backend tests apply the initial migration to isolated temporary SQLite files; they do not touch `data/vibly.db`.
+Backend tests apply migrations to isolated temporary SQLite databases.
 
 ## Project areas
 
-- `backend/database/` — SQLite engine, session, and declarative base
-- `backend/models/` — SQLAlchemy models
-- `backend/migrations/` — Alembic environment and revisions
-- `src/` — React interface and centralized fictional preview data
-- `public/images/` — original local SVG demo illustrations
-- `ml/`, `big_data/`, `federated_learning/` — reserved project areas
-- `data/` — local database and datasets (ignored by Git)
-- `tests/` — isolated backend tests
-- `docs/` — project documentation
+- `backend/auth/` — auth routes, request schemas, JWT/password/CSRF helpers
+- `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
+- `src/` — React application, auth pages/client, and centralized fictional preview content
+- `public/images/` — original local SVG illustrations
+- `tests/` — temporary-database backend tests
+- `data/` — ignored local database and datasets
+- `docs/` — project notes and asset provenance
 
-See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for implementation status, verification, and pending work.
-## Verification and known issues
-
-Most recent local verification for Day 2 Phase B:
-
-- `python -m alembic upgrade head`: passed. The default `data/vibly.db` schema was applied; all 10 expected tables exist and the users/posts tables contain zero rows.
-- `python -m alembic check`: passed with no new upgrade operations detected.
-- `python -m pytest`: **6 passed**. Tests use isolated temporary SQLite databases for migration, persistence, foreign key enforcement, duplicate relationship rejection, self-follow/self-block rejection, unique username/email constraints, and the health endpoint.
+See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for actual test results and remaining work.
+- `python -m pytest`: **22 passed**. Tests use isolated temporary SQLite databases for migration, persistence, foreign-key enforcement, duplicate relationship rejection, self-follow/self-block rejection, unique username/email constraints, authentication flows, CSRF/CORS, and login rate limiting.
 - `npm run build`: **passed** with Vite 7.3.8.
-- Starlette TestClient emits a deprecation warning for using `httpx` with `starlette.testclient`; tests still pass.
-- Browser viewport checks at 375px, 768px, and 1440px and a live visual frontend/API status check remain outstanding.
-
-See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for the full implementation checklist and project constraints.
+- Starlette TestClient still warns that using httpx with starlette.testclient is deprecated; tests pass.
+- Chrome checks exercised registration, login, logout, and session restoration and measured login/register plus feed layouts at 375px, 768px, and 1440px. No horizontal overflow or JavaScript exceptions were observed.

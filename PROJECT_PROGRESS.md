@@ -3,60 +3,63 @@
 ## Project identity and constraints
 
 - Academic project: **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**.
-- Provisional working product name: **Vibly**, pending commercial name clearance.
+- Provisional product name: **Vibly**, pending commercial name clearance.
 - Tagline: **Share better. Connect smarter.**
-- Instagram-inspired social application, white UI, primary accent `#635BDB`.
-- Essential planned features: image posts, profiles, likes, comments, follows, and user search.
-- Core AI differentiators: BeforePost and CommentPilot.
+- Instagram-inspired social app; white UI; #635BDB primary accent.
 - ₹0 budget; 30 days at 90 minutes/day; sole developer; Windows; 16 GB RAM; Intel UHD Graphics 620; CPU-first ML; no paid APIs or Hadoop.
 
 ## Day 1 — Foundation
 
-- [x] React + Vite JavaScript app with Tailwind CSS v4.
-- [x] FastAPI `/api/health` route and local CORS.
-- [x] Real frontend health fetch and backend endpoint test.
-- [x] Windows setup notes, `.gitignore`, `.env.example`, and project directories.
+- [x] React + Vite JavaScript app, Tailwind CSS v4, FastAPI health endpoint and frontend connection indicator.
+- [x] Local CORS, Windows instructions, directories, .gitignore, environment examples, and basic health test.
 
-## Day 2 — Phase A: Frontend interface
+## Day 2 — Phase A: Frontend
 
-- [x] Replaced the foundation landing page with the responsive social feed preview.
-- [x] Centralized product branding and preview content.
-- [x] Added reusable Sidebar, MobileNavigation, Feed, PostCard, Avatar, SuggestedUsers, CreatePost, and DevStatus components with Lucide icons.
-- [x] Added original local SVG feed imagery and avatars with provenance documentation.
-- [x] Added BeforePost and CommentPilot preview entry points and report/block controls.
-- [x] Kept unfinished navigation clearly labeled; no public messaging or real user discovery.
-- [ ] Browser viewport checks at 375px, 768px, and 1440px. Earlier attempt was blocked by an occupied Vite port.
+- [x] Responsive social feed with desktop sidebar and suggestions, mobile header and bottom navigation.
+- [x] Reusable Sidebar, MobileNavigation, Feed, PostCard, Avatar, SuggestedUsers, CreatePost, and DevStatus components with Lucide icons.
+- [x] Central brand configuration and original local SVG imagery.
+- [x] BeforePost and CommentPilot preview entry points; fictional preview content clearly labeled.
 
-## Day 2 — Phase B: Database foundation
+## Day 2 — Phase B: Database and demo data
 
-- [x] Centralized eight fictional identities and synthetic preview posts in `src/brand.js`: Aryan Chaudhary (`aryanch`), Nishtha Sharma (`nishthasharma`), Yash Mathur (`yashmathur`), Alok Pal (`alokpal`), Shreya Saravanan (`shreyasaravanan`), Avni Bansal (`avnibansal`), Palak Jain (`palakjain`), and Neha Satish (`nehasatish`).
-- [x] Added fictional biographies and original local avatar illustrations; the preview data is not sent to or persisted by the API.
-- [x] Added SQLAlchemy 2.x SQLite engine/session configuration and Alembic migrations.
-- [x] Added User, Post, Comment, Like, Follow, SavedPost, Report, Block, and future AnalysisResult models.
-- [x] Added primary/foreign keys, timestamps, indexes, username/email and relationship uniqueness constraints, and self-follow/self-block checks.
-- [x] Enabled SQLite foreign key enforcement in application and migration connections.
-- [x] Applied the initial Alembic migration to the default local database. It contains the schema only: zero users and zero posts.
-- [x] Added automated migration/schema, persistence, FK, duplicate relationship, self-relation, username/email uniqueness, and health tests using isolated temporary SQLite files.
-- [x] Documented Windows setup and migration commands in README.md.
+- [x] Centralized eight fictional identities, lowercase usernames, bios, original avatars, and synthetic posts in src/brand.js.
+- [x] SQLite + SQLAlchemy 2.x + Alembic models and initial migration; analysis-result association schema included for later sentiment/opinion work.
+- [x] Constraints for unique username/email and duplicate likes/follows/saves/blocks; self-follow/self-block rejection; timestamps, indexes, and foreign keys.
+- [x] SQLite FK enforcement enabled.
+- [x] Default local database migrated, schema only; zero user and post rows. No frontend demo content is inserted in SQLite.
+
+## Day 3 — Authentication
+
+- [x] Added POST /api/auth/register, POST /api/auth/login, POST /api/auth/logout, and protected GET /api/auth/me; GET /api/auth/csrf issues a CSRF token.
+- [x] Registration normalizes lowercase usernames and emails, validates username/email/password input, and rejects duplicates without revealing account existence.
+- [x] Argon2id password hashing; API responses never include password hashes or email.
+- [x] HS256 JWTs in HttpOnly, SameSite=Lax, 30-minute cookies; production forces Secure. Signing secrets are read from VIBLY_JWT_SECRET and are not stored in source.
+- [x] State-changing auth requests require a trusted Origin and matching CSRF cookie/header. Credentialed CORS requires explicit origins and rejects wildcard origins.
+- [x] Login rate limit: five attempts per source IP per minute per process.
+- [x] Added polished login/register forms, password reveal, inline checks/errors, loading states, session restoration via /me, client-side protected feed, and logout.
+- [x] Existing feed is shown only after authentication and explicitly discloses that its posts/accounts are fictional previews.
+- [x] No schema changes, automatic demo-account seeding, public discovery, messaging, email verification, or password recovery.
 
 ## Verification results
 
-- Python: 3.11.9; installed project-local SQLAlchemy 2.1.10 and Alembic 1.20.1.
-- Alembic `upgrade head`: passed for the default local database and for isolated test databases.
-- Alembic `current`: verified the default database is at revision `f27b86fdd538` (head); `alembic check` reports no new upgrade operations.
-- Default local database schema: verified `alembic_version`, `users`, `posts`, `comments`, `likes`, `follows`, `saved_posts`, `reports`, `blocks`, and `analysis_results`; user and post counts both 0.
-- Backend suite: **6 passed**, using `.venv\Scripts\python.exe -m pytest`.
-- Frontend production build: **passed**, Vite 7.3.8, using `npm run build`.
-- `git diff --check`: passed.
-- Starlette TestClient emits a known deprecation warning about using httpx with `starlette.testclient`; tests pass.
-- Browser checks at 375px, 768px, and 1440px and a visual frontend/API status check remain unverified.
+- Backend suite: **22 passed** with temporary per-test databases; includes registration, duplicate and invalid input, Argon2 storage, login/credentials, /me, unauthorized/invalid/expired tokens, logout, CSRF/CORS, rate limits, database constraints/persistence, and health.
+- Frontend production build: **passed** with Vite 7.3.8.
+- git diff --check: passed.
+- Browser checks: Chrome exercised registration, login, logout, refresh session restoration, and authenticated feed at 375px, 768px, and 1440px. No horizontal overflow or JavaScript exceptions observed. Browser used a temporary local API/database and fictional test account.
+- Existing Starlette TestClient deprecation warning about httpx remains.
 
-## Not implemented / next work
+## Security behavior and limitations
 
-- Registration, login, password hashing flow, public discovery, and social API endpoints.
-- Persisted feed interactions, upload/storage, moderation workflows, or external social integrations.
-- Sentiment/opinion model implementation and evaluation; AnalysisResult is schema foundation only.
-- Responsive browser QA and accessible interaction review.
+- Sessions expire after 30 minutes. Logout clears browser cookies; because JWTs are stateless, a separately copied token remains usable until expiry. There is no refresh token or server-side revocation list.
+- Login limiting is in-memory per API process and resets on restart; it is suitable only for this single-developer foundation, not multi-worker deployment.
+- Browser session restoration and auth screens are implemented; public social endpoints remain future work.
+- Password recovery and email verification are unavailable.
+
+## Next work
+
+- Persisted post/feed interactions, image upload, reporting/blocking workflows, and genuine social APIs.
+- Sentiment/opinion model implementation and evaluation.
+- Broader accessibility/security review, production deployment configuration, and shared rate-limit/token-revocation design if deployment requires them.
 - Commercial clearance for the provisional Vibly name.
 
-No real accounts or demo identities were inserted in the database. Nothing has been committed or pushed.
+No commit or push was made for Day 3.
