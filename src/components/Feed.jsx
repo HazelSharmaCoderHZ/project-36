@@ -1,0 +1,5 @@
+import {demoPosts} from '../brand'
+import {Plus} from 'lucide-react'
+import Avatar from './Avatar'
+import PostCard from './PostCard'
+export default function Feed({onCreate,onReport,onCommentPilot,currentUser}){return <main className="feed"><header className="feed-heading"><div><small>YOUR COMMUNITY</small><h1>Home</h1></div><button className="create-button" onClick={onCreate}><Plus size={17}/> Create</button></header><div className="stories"><button onClick={onCreate}><span className="story-avatar add"><Avatar src={currentUser.avatar} name={currentUser.name}/></span><small>Your story</small></button>{demoPosts.map((p,i)=><button key={p.id} onClick={()=>document.getElementById(p.id)?.scrollIntoView({behavior:'smooth'})}><span className={'story-avatar ring ring-'+i}><Avatar src={p.avatar} name={p.name}/></span><small>{p.handle}</small></button>)}</div><div className="feed-label"><b>For you</b><span/></div>{demoPosts.map(p=><div id={p.id} key={p.id}><PostCard post={p} onReport={onReport} commentPilot={onCommentPilot}/></div>)}</main>}

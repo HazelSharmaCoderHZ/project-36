@@ -1,0 +1,4 @@
+import {Bookmark,Compass,Heart,House,MessageCircle,PlusSquare,Search} from 'lucide-react'
+import Avatar from './Avatar'
+const items=[['Home',House],['Search',Search],['Explore',Compass],['Notifications',Heart],['Create',PlusSquare],['Saved',Bookmark],['Profile',null],['CommentPilot',MessageCircle]]
+export default function Sidebar({active,navigate,create,user}){return <aside className="sidebar"><a className="wordmark" href="#home" onClick={e=>{e.preventDefault();navigate('Home')}}><b>v</b> Vibly</a><nav>{items.map(([label,Icon])=><button key={label} className={active===label?'active':''} onClick={()=>label==='Create'?create():navigate(label)}>{label==='Profile'?<Avatar src={user.avatar} name={user.name} size="nav"/>:<Icon size={21}/>}<span>{label}</span>{label==='CommentPilot'&&<small>AI</small>}</button>)}</nav><p className="tagline">Share better.<br/>Connect smarter.</p></aside>}

@@ -1,5 +1,28 @@
 # Project 36 — Day 1 Progress
 
+## Day 2 — Phase A status
+
+- [x] Replaced the foundation landing page with a responsive social feed interface.
+- [x] Centralized app name, tagline, and palette in `src/brand.js`.
+- [x] Added reusable Sidebar, MobileNavigation, Feed, PostCard, Avatar, SuggestedUsers, CreatePost, and backend DevStatus components.
+- [x] Added Lucide React icons and locally stored original SVG demo feed/profile artwork. Asset provenance is documented in `docs/demo-assets.md`.
+- [x] Added responsive desktop sidebar/feed/suggestions layout and compact mobile header/feed/fixed bottom navigation.
+- [x] Added labeled preview navigation, composer with BeforePost preview entry point, and CommentPilot preview entry point on the current user's post.
+- [x] Added report and block entry points in post options.
+- [x] Preserved the real frontend request to the existing FastAPI health endpoint.
+- [ ] Browser viewport checks at 375px, 768px, and 1440px (browser session could not be established: port 5173 is occupied by a process serving an unavailable/timeout response).
+- [ ] Confirm API status visually while running the app in a browser.
+
+### Phase A verification
+
+- Backend: no changes made.
+- Automated backend tests: passed, 1 test, using `.venv\Scripts\python.exe -m pytest`.
+- Frontend production build: passed using `npm run build` (Vite 7.3.8; 2,236 modules transformed).
+- Backend health endpoint: independently responded with `{"status":"ok","service":"project-36-api"}`.
+- Responsive browser checks at 375px, 768px, and 1440px and visual frontend API-status check: not completed. Chrome and Edge are installed, but no browser automation package is present and an occupied Vite port prevented establishing the local page for inspection.
+- No public messaging, real user discovery, or external AI calls were added. Feed identities are fictional. Likes, follows, comments, saving, and posting are local preview interactions only and are not persisted.
+- The Starlette TestClient deprecation warning from Day 1 remains a known issue.
+
 ## Project identity and objectives
 
 - Academic project: **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**.
