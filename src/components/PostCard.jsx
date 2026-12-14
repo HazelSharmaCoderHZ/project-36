@@ -1,4 +1,85 @@
-import {useState} from 'react'
-import {Bookmark,Heart,MessageCircle,MoreHorizontal,Send,Sparkles} from 'lucide-react'
+import { useState } from 'react'
+import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send, Sparkles } from 'lucide-react'
+import { authRequest } from '../authApi'
 import Avatar from './Avatar'
-export default function PostCard({post,commentPilot}){const [liked,setLiked]=useState(false),[saved,setSaved]=useState(false),[menu,setMenu]=useState(false),[notice,setNotice]=useState(''),[comment,setComment]=useState('');return <article className="post"><header className="post-header"><div className="identity"><Avatar src={post.avatar} name={post.name}/><span><b>{post.handle}</b><small>{post.location}</small></span></div><button className="icon-button" aria-label="Post options" onClick={()=>setMenu(!menu)}><MoreHorizontal/></button>{menu&&<div className="post-menu"><button onClick={()=>{setNotice('Report entry point — reporting will be available in a later phase.');setMenu(false)}}>Report post</button><button onClick={()=>{setNotice('Block entry point — blocking will be available in a later phase.');setMenu(false)}}>Block account</button></div>}</header><img className="post-image" src={post.image} alt={post.alt}/><div className="post-body"><div className="post-actions"><div><button aria-label={liked?'Unlike post':'Like post'} className={liked?'liked':''} onClick={()=>setLiked(!liked)}><Heart size={23}/></button><button aria-label="Comments"><MessageCircle size={22}/></button><button aria-label="Share" onClick={()=>setNotice('Sharing is planned for a later phase.')}><Send size={21}/></button></div><button aria-label="Save post" className={saved?'liked':''} onClick={()=>setSaved(!saved)}><Bookmark size={21}/></button></div><b className="likes">{post.likes+(liked?1:0)} likes</b><p className="caption"><b>{post.handle}</b> {post.caption}</p><button className="muted" onClick={()=>document.getElementById('comment-'+post.id)?.focus()}>View all {post.comments} comments</button>{post.owned&&<button className="pilot" onClick={()=>commentPilot(post)}><Sparkles size={15}/> CommentPilot <span>Preview</span></button>}<small className="post-time">{post.time}</small>{notice&&<p className="notice" role="status">{notice}</p>}</div><form className="comment-form" onSubmit={e=>{e.preventDefault();setNotice('Comments are a preview feature and are not published yet.');setComment('')}}><input id={'comment-'+post.id} value={comment} onChange={e=>setComment(e.target.value)} placeholder="Add a comment…" aria-label="Add a comment"/><button disabled={!comment.trim()}>Post</button></form></article>}
+
+function PreviewPostCard({ post, commentPilot }) {
+  const [liked, setLiked] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [notice, setNotice] = useState('')
+  return <article className="post preview-post">
+    <header className="post-header"><div className="identity"><Avatar src={post.avatar} name={post.name}/><span><b>{post.handle}</b><small>{post.location}</small></span></div><span className="preview-post-label">FICTIONAL</span></header>
+    <img className="post-image" src={post.image} alt={post.alt}/>
+    <div className="post-body">
+      <div className="post-actions"><div><button aria-label="Preview like" className={liked?'liked':''} onClick={()=>setLiked(!liked)}><Heart size={23}/></button><button aria-label="Preview comments" disabled title="Preview only"><MessageCircle size={22}/></button><button aria-label="Preview share" disabled title="Preview only"><Send size={21}/></button></div><button aria-label="Preview save" className={saved?'liked':''} onClick={()=>setSaved(!saved)}><Bookmark size={21}/></button></div>
+      <b className="likes">{post.likes+(liked?1:0)} fictional likes</b><p className="caption"><b>{post.handle}</b> {post.caption}</p><span className="muted">{post.comments} fictional comments</span>
+      <button className="pilot" onClick={()=>commentPilot(post)}><Sparkles size={15}/> CommentPilot <span>Preview only</span></button>
+      <small className="post-time">{post.time} · Fictional preview</small>
+      {notice&&<p className="notice" role="status">{notice}</p>}
+    </div>
+  </article>
+}
+
+function RealPostCard({ post, commentPilot, onChanged }) {
+  const [menu, setMenu] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [caption, setCaption] = useState(post.caption)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  async function saveCaption(event) {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const updated = await authRequest(`/api/posts/${post.id}`, { method: 'PATCH', body: { caption } })
+      setCaption(updated.caption)
+      setEditing(false)
+      setMessage('Caption saved.')
+      onChanged()
+    } catch (requestError) {
+      setError(requestError.message || 'Could not update this caption.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function deletePost() {
+    setMenu(false)
+    if (!window.confirm('Delete this post and its image? This cannot be undone.')) return
+    setError('')
+    try {
+      await authRequest(`/api/posts/${post.id}`, { method: 'DELETE' })
+      onChanged()
+    } catch (requestError) {
+      setError(requestError.message || 'Could not delete this post.')
+    }
+  }
+
+  return <article className="post real-post">
+    <header className="post-header"><div className="identity"><Avatar src={post.avatar} name={post.name}/><span><b>{post.handle}</b><small>{post.name}</small></span></div>
+      <button className="icon-button" aria-label="Post options" aria-expanded={menu} onClick={()=>setMenu(value=>!value)}><MoreHorizontal/></button>
+      {menu&&<div className="post-menu"><button onClick={()=>{setMenu(false);setError('');setEditing(true)}}>Edit caption</button><button className="danger-action" onClick={deletePost}>Delete post</button></div>}
+    </header>
+    <img className="post-image" src={post.image} alt={`Image posted by @${post.handle}`}/>
+    <div className="post-body">
+      <div className="post-actions"><div><button aria-label="Likes are not available yet" disabled title="Likes are planned for a later phase"><Heart size={23}/></button><button aria-label="Comments are not available yet" disabled title="Comments are planned for a later phase"><MessageCircle size={22}/></button><button aria-label="Sharing is not available yet" disabled title="Sharing is planned for a later phase"><Send size={21}/></button></div><button aria-label="Saving posts is not available yet" disabled title="Saved posts are planned for a later phase"><Bookmark size={21}/></button></div>
+      <b className="likes">{post.like_count} likes</b>
+      {editing
+        ? <form className="caption-editor" onSubmit={saveCaption}><label className="sr-only" htmlFor={`caption-${post.id}`}>Edit caption</label><textarea id={`caption-${post.id}`} value={caption} maxLength={2200} onChange={event=>setCaption(event.target.value)}/><div><small>{caption.length}/2200</small><button type="button" onClick={()=>{setCaption(post.caption);setEditing(false)}} disabled={saving}>Cancel</button><button type="submit" disabled={saving}>{saving?'Saving…':'Save'}</button></div></form>
+        : <p className="caption"><b>{post.handle}</b>{post.caption ? ` ${post.caption}` : ''}</p>}
+      <span className="muted">{post.comment_count} comments</span>
+      <button className="pilot" onClick={()=>commentPilot(post)}><Sparkles size={15}/> CommentPilot <span>Planned</span></button>
+      <small className="post-time">{post.time}</small>
+      {message&&<p className="post-success" role="status">{message}</p>}
+      {error&&<p className="post-error" role="alert">{error}</p>}
+    </div>
+  </article>
+}
+
+export default function PostCard({ post, commentPilot, onChanged }) {
+  return post.preview
+    ? <PreviewPostCard post={post} commentPilot={commentPilot}/>
+    : <RealPostCard post={post} commentPilot={commentPilot} onChanged={onChanged}/>
+}

@@ -51,28 +51,44 @@
 - [x] Added the responsive signed-in profile screen, real account counts and creation date, edit modal, image preview, remove-photo action, success/loading/error states, and empty-post state. Fictional demo identities remain separately labelled in feed previews.
 - [x] No post creation, BeforePost intelligence, CommentPilot intelligence, public discovery, or messaging added.
 
+## Day 5 — Persistent image posts and private feed
+
+- [x] Added authenticated `POST /api/posts`, `GET /api/posts/{id}`, `GET /api/posts/me`, paginated `GET /api/posts/feed`, `PATCH /api/posts/{id}`, `DELETE /api/posts/{id}`, and owner-authorized `GET /api/posts/{id}/image`.
+- [x] Reused the existing `Post` model and schema; no Alembic migration was needed.
+- [x] Every post query is constrained to the signed-in author. The real home feed contains only that account's posts until follows/privacy permissions exist. Cross-account post and image requests return not found.
+- [x] Added caption normalization and validation (up to 2,200 characters), stable newest-first pagination, safe author fields, real database-derived like/comment counts, and no email/password/token/image filesystem path in post responses.
+- [x] Reused the validated JPEG/PNG/WebP image decoder for one image per post, with 5 MiB, 6,000-pixel-side and 24-megapixel limits, metadata stripping, generated filenames, path validation, ignored local storage, rollback cleanup, and post-delete image cleanup.
+- [x] Connected Create Post to the API with image selection/preview/removal, caption counter, publish/loading/success/error states, and a nonfunctional BeforePost placeholder that sends no content to AI.
+- [x] Replaced the default home feed with paginated real posts and added a real profile post grid. Feed and profile data refresh after publish, caption edit, or deletion.
+- [x] Added working caption editing and confirmed deletion. Like/comment/save/share controls for real posts are disabled and show only actual database counts.
+- [x] Kept all fictional identities, posts, and synthetic engagement in a separate **Fictional preview** mode; none are used in real feed or profile counts.
+- [x] Preserved CommentPilot as a clearly labelled planned entry point; no sentiment analysis, fake AI output, or external AI requests were added.
+
 ## Verification results
 
 - Day 3 backend suite before profile work: **22 passed**.
 - Day 4 full backend suite: **46 passed** with temporary SQLite databases and temporary image directories. Profile tests cover privacy/ownership, actual counts, updates, persistence after reconnect, invalid values, JPEG/PNG/WebP decoding, metadata stripping, invalid/SVG/oversized/dimension-limited images, replacement/removal, CSRF, and trusted CORS methods.
+- Day 5 full backend suite: **64 passed** with isolated SQLite databases and upload directories. Post tests cover create/retrieve/persistence, stable pagination, caption editing/validation, unauthorized and cross-account access, private images and traversal rejection, supported/invalid/oversized/dimension-limited images, delete and file cleanup, failed-commit cleanup/retention, profile post counts, actual engagement counts, and CSRF.
 - Alembic `upgrade head`, `current`, and `check`: **passed** on a temporary database; current revision remains `f27b86fdd538 (head)` and no migration was required.
 - Frontend production build: **passed** with Vite 7.3.8.
-- `git diff --check`: passed.
-- Browser verification: unavailable in this environment (no browser automation package or browser executable detected). Day 4 profile layout and interactions remain unverified in a browser.
+- `git diff --check`: **passed**.
+- Browser verification: unavailable in this environment (no browser automation package or browser executable detected). Day 4 profile and Day 5 feed/composer layouts and interactions remain unverified in a browser.
 - Existing Starlette TestClient deprecation warning about httpx remains.
 
 ## Security behavior and limitations
 
 - Sessions expire after 30 minutes. Logout clears browser cookies; because JWTs are stateless, a separately copied token remains usable until expiry. There is no refresh token or server-side revocation list.
 - Login limiting is in-memory per API process and resets on restart; it is suitable only for this single-developer foundation, not multi-worker deployment.
-- Browser session restoration, auth screens, and current-account profile API/UI are implemented; public social endpoints remain future work.
+- Browser session restoration, auth screens, current-account profile API/UI, and owner-private image posts/feed are implemented; public social endpoints remain future work.
 - Password recovery and email verification are unavailable.
 
 ## Next work
 
-- Persisted post/feed interactions, reporting/blocking workflows, and genuine social APIs.
+- Persisted likes, comments, follows, saved posts, reporting/blocking workflows, and public discovery permissions.
 - Sentiment/opinion model implementation and evaluation.
 - Broader accessibility/security review, production deployment configuration, and shared rate-limit/token-revocation design if deployment requires them.
 - Commercial clearance for the provisional Vibly name.
 
-Day 3 authentication was committed as `6e204f2` and pushed to `origin/main` before Day 4 profile work.
+Day 3 authentication was committed as `6e204f2` and pushed to `origin/main`. Day 4 profiles were committed as `ff4bed0` and pushed to `origin/main` before Day 5 work.
+
+Day 5 changes remain uncommitted and unpushed for review.

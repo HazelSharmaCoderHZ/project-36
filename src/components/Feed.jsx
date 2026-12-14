@@ -1,5 +1,107 @@
-import {demoPosts} from '../brand'
-import {Plus} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { LoaderCircle, Plus } from 'lucide-react'
+import { demoPosts } from '../brand'
+import { displayPostTime, getHomeFeed, loadPrivatePostImage } from '../postApi'
 import Avatar from './Avatar'
 import PostCard from './PostCard'
-export default function Feed({onCreate,onCommentPilot,currentUser}){return <main className="feed"><header className="feed-heading"><div><small>YOUR COMMUNITY</small><h1>Home</h1></div><button className="create-button" onClick={onCreate}><Plus size={17}/> Create</button></header><div className="preview-disclosure">Fictional preview · synthetic posts and accounts · interactions are not saved</div><div className="stories"><button onClick={onCreate}><span className="story-avatar add"><Avatar src={currentUser.avatar} name={currentUser.name}/></span><small>Your story</small></button>{demoPosts.map((p,i)=><button key={p.id} onClick={()=>document.getElementById(p.id)?.scrollIntoView({behavior:'smooth'})}><span className={'story-avatar ring ring-'+i}><Avatar src={p.avatar} name={p.name}/></span><small>{p.handle}</small></button>)}</div><div className="feed-label"><b>For you</b><span/></div>{demoPosts.map(p=><div id={p.id} key={p.id}><PostCard post={{...p,owned:false}} commentPilot={onCommentPilot}/></div>)}</main>}
+
+const PAGE_SIZE = 12
+
+export default function Feed({ onCreate, onCommentPilot, currentUser, refreshKey, onPostChanged, previewMode, onPreviewModeChange }) {
+  const [posts, setPosts] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [hasMore, setHasMore] = useState(false)
+  const [total, setTotal] = useState(0)
+  const [error, setError] = useState('')
+  const imageUrls = useRef(new Set())
+
+  useEffect(() => {
+    let active = true
+    for (const url of imageUrls.current) URL.revokeObjectURL(url)
+    imageUrls.current.clear()
+    setPosts([])
+    setLoading(true)
+    setError('')
+    getHomeFeed({ limit: PAGE_SIZE, offset: 0 })
+      .then(async page => {
+        const hydrated = await Promise.all(page.items.map(async post => ({
+          ...post,
+          image: await loadPrivatePostImage(post.image_url),
+          name: post.author.display_name,
+          handle: post.author.username,
+          avatar: currentUser.avatar,
+          time: displayPostTime(post.created_at),
+          preview: false,
+        })))
+        for (const post of hydrated) imageUrls.current.add(post.image)
+        if (active) {
+          setPosts(hydrated)
+          setTotal(page.total)
+          setHasMore(page.has_more)
+        } else {
+          for (const post of hydrated) URL.revokeObjectURL(post.image)
+        }
+      })
+      .catch(requestError => { if (active) setError(requestError.message || 'Could not load your private feed.') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => {
+      active = false
+      for (const url of imageUrls.current) URL.revokeObjectURL(url)
+      imageUrls.current.clear()
+    }
+  }, [refreshKey, currentUser.avatar])
+
+  async function loadMore() {
+    setLoadingMore(true)
+    setError('')
+    try {
+      const page = await getHomeFeed({ limit: PAGE_SIZE, offset: posts.length })
+      const hydrated = await Promise.all(page.items.map(async post => ({
+        ...post,
+        image: await loadPrivatePostImage(post.image_url),
+        name: post.author.display_name,
+        handle: post.author.username,
+        avatar: currentUser.avatar,
+        time: displayPostTime(post.created_at),
+        preview: false,
+      })))
+      for (const post of hydrated) imageUrls.current.add(post.image)
+      setPosts(existing => [...existing, ...hydrated])
+      setHasMore(page.has_more)
+      setTotal(page.total)
+    } catch (requestError) {
+      setError(requestError.message || 'Could not load more posts.')
+    } finally {
+      setLoadingMore(false)
+    }
+  }
+
+  return <main className="feed">
+    <header className="feed-heading">
+      <div><small>YOUR ACCOUNT</small><h1>Home</h1></div>
+      <button className="create-button" onClick={onCreate}><Plus size={17}/> Create</button>
+    </header>
+    <div className="feed-mode-tabs" role="group" aria-label="Feed mode">
+      <button type="button" className={!previewMode ? 'selected' : ''} aria-pressed={!previewMode} onClick={() => onPreviewModeChange(false)}>Your feed</button>
+      <button type="button" className={previewMode ? 'selected' : ''} aria-pressed={previewMode} onClick={() => onPreviewModeChange(true)}>Fictional preview</button>
+    </div>
+
+    {previewMode
+      ? <>
+          <div className="preview-disclosure">Fictional preview · synthetic posts and accounts · interactions are not saved</div>
+          <div className="stories"><button onClick={onCreate}><span className="story-avatar add"><Avatar src={currentUser.avatar} name={currentUser.name}/></span><small>Your story</small></button>{demoPosts.map((post,index)=><button key={post.id} onClick={()=>document.getElementById(post.id)?.scrollIntoView({behavior:'smooth'})}><span className={'story-avatar ring ring-'+index}><Avatar src={post.avatar} name={post.name}/></span><small>{post.handle}</small></button>)}</div>
+          <div className="feed-label"><b>Fictional examples</b><span/></div>
+          {demoPosts.map(post=><div id={post.id} key={post.id}><PostCard post={{...post,preview:true,owned:false}} commentPilot={onCommentPilot}/></div>)}
+        </>
+      : <>
+          <div className="private-feed-note">Your private feed · only your own posts are shown until follow permissions are available.</div>
+          {loading && <p className="feed-loading" role="status"><LoaderCircle className="spin" size={17}/> Loading your posts…</p>}
+          {error && <p className="feed-error" role="alert">{error}</p>}
+          {!loading && !error && posts.length === 0 && <section className="feed-empty"><div className="feed-empty-icon"><Plus size={24}/></div><h2>Your feed starts here</h2><p>Share an image and it will appear in your private feed.</p><button onClick={onCreate}>Create your first post</button></section>}
+          {posts.map(post=><PostCard key={post.id} post={post} commentPilot={onCommentPilot} onChanged={onPostChanged}/>)}
+          {!loading && posts.length > 0 && <p className="feed-count">Showing {posts.length} of {total} posts</p>}
+          {hasMore && <button className="feed-load-more" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more posts'}</button>}
+        </>}
+  </main>
+}

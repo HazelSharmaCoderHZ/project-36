@@ -18,7 +18,9 @@ function App() {
   const [checkingSession, setCheckingSession] = useState(true)
   const [serviceError, setServiceError] = useState('')
   const [active, setActive] = useState('Home')
+  const [demoPreview, setDemoPreview] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [postRefreshKey, setPostRefreshKey] = useState(0)
   const [notice, setNotice] = useState('')
   const [path, setPath] = useState(window.location.pathname)
 
@@ -70,12 +72,18 @@ function App() {
     }
   }, [installUser])
 
+  const refreshPostData = useCallback(() => {
+    setPostRefreshKey(value => value + 1)
+    loadCurrentProfile().then(installUser).catch(error => setServiceError(error.message))
+  }, [installUser])
+
   async function logout() {
     try {
       await authRequest('/api/auth/logout', { method: 'POST' })
       installUser(null)
       setCreating(false)
       setActive('Home')
+      setDemoPreview(false)
       setNotice('')
       navigateAuth('login')
     } catch (error) {
@@ -89,7 +97,7 @@ function App() {
   }
 
   function pilot(post) {
-    setNotice(`CommentPilot preview for @${post.handle} — AI analysis is not connected.`)
+    setNotice(post.preview ? `CommentPilot is a fictional preview entry for @${post.handle}. No AI analysis was generated.` : 'CommentPilot is planned. No analysis was generated and no post content was sent to an AI service.')
   }
 
   if (checkingSession) return <main className="session-loading" aria-live="polite"><span className="auth-spinner"/> Restoring your Vibly session…</main>
@@ -103,16 +111,17 @@ function App() {
     <header className="mobile-header"><span className="mobile-wordmark"><i>v</i>{brand.name}</span><div><button aria-label="Search preview" onClick={() => navigatePreview('Search')}><Search/></button><button aria-label="Log out" onClick={logout}><LogOut/></button></div></header>
     <div className="workspace"><div className="mobile-tagline">{brand.tagline}</div><div className="layout">
       {active === 'Profile'
-        ? <ProfilePage user={user} onProfileUpdated={installUser}/>
-        : <Feed onCreate={() => setCreating(true)} onCommentPilot={pilot} currentUser={user}/>}
+        ? <ProfilePage user={user} onProfileUpdated={installUser} refreshKey={postRefreshKey}/>
+        : <Feed onCreate={() => setCreating(true)} onCommentPilot={pilot} currentUser={user} refreshKey={postRefreshKey} onPostChanged={refreshPostData} previewMode={demoPreview} onPreviewModeChange={setDemoPreview}/>}
       <aside className="right-rail"><div className="current-user"><button className="identity" onClick={() => navigatePreview('Profile')}><Avatar src={user.avatar} name={user.name}/><span><b>{user.handle}</b><small>{user.name}</small></span></button><button className="follow" onClick={logout}>Log out</button></div>
-        <SuggestedUsers users={suggestedUsers} navigate={navigatePreview}/>
-        <p className="rail-note">Fictional preview accounts and sample posts. No live discovery is enabled.</p>
+        {active === 'Home' && demoPreview
+          ? <><SuggestedUsers users={suggestedUsers} navigate={navigatePreview}/><p className="rail-note">Fictional preview accounts and sample posts. No live discovery is enabled.</p></>
+          : <p className="rail-note">Public account discovery is unavailable. Your feed and profile show your own saved content.</p>}
       </aside>
     </div></div>
     <DevStatus/><MobileNavigation active={active} navigate={navigatePreview} create={() => setCreating(true)}/>
     {notice && <div className="preview-banner" role="status"><span>{notice}</span><button onClick={() => setNotice('')}>Dismiss</button></div>}
-    {creating && <CreatePost user={user} close={() => setCreating(false)}/>}
+    {creating && <CreatePost user={user} close={() => setCreating(false)} onPublished={refreshPostData}/>}
   </div>
 }
 

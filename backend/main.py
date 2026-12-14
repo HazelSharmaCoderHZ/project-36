@@ -9,6 +9,7 @@ from sqlalchemy import text
 from backend.auth.routes import router as auth_router
 from backend.database.config import engine
 from backend.profiles.routes import router as profile_router
+from backend.posts.routes import router as posts_router
 
 app = FastAPI(title="Project 36 API", version="0.1.0")
 
@@ -51,6 +52,7 @@ app.add_middleware(
 
 app.include_router(auth_router, prefix="/api/auth", tags=["authentication"])
 app.include_router(profile_router, prefix="/api/profile", tags=["profile"])
+app.include_router(posts_router, prefix="/api/posts", tags=["posts"])
 
 
 @app.get("/api/health")

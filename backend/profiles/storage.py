@@ -17,8 +17,13 @@ class InvalidProfileImage(ValueError):
     """The uploaded bytes are not an acceptable still raster image."""
 
 
-def upload_root() -> Path:
-    return (Path(__file__).resolve().parents[2] / "data" / "profile_uploads").resolve()
+def upload_root(category: str = "profile") -> Path:
+    if category not in {"profile", "post"}:
+        raise ValueError("Invalid image storage category.")
+    root = Path(__file__).resolve().parents[2] / "data" / "profile_uploads"
+    if category == "post":
+        root = root / "posts"
+    return root.resolve()
 
 
 def sanitize_image(raw: bytes) -> tuple[bytes, str, str]:
@@ -75,8 +80,8 @@ def sanitize_image(raw: bytes) -> tuple[bytes, str, str]:
         raise InvalidProfileImage("The uploaded image is malformed or too large to process.") from None
 
 
-def store_image(contents: bytes, suffix: str) -> str:
-    root = upload_root()
+def store_image(contents: bytes, suffix: str, *, category: str = "profile") -> str:
+    root = upload_root(category)
     root.mkdir(parents=True, exist_ok=True)
     for _ in range(3):
         filename = f"{secrets.token_hex(24)}{suffix}"
@@ -89,21 +94,24 @@ def store_image(contents: bytes, suffix: str) -> str:
             return filename
         except FileExistsError:
             continue
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise
     raise OSError("Could not allocate image storage.")
 
 
-def resolve_stored_image(filename: str | None) -> Path | None:
+def resolve_stored_image(filename: str | None, *, category: str = "profile") -> Path | None:
     if not filename or not SAFE_FILENAME.fullmatch(filename):
         return None
-    root = upload_root()
+    root = upload_root(category)
     path = (root / filename).resolve()
     if path.parent != root:
         return None
     return path
 
 
-def remove_stored_image(filename: str | None) -> None:
-    path = resolve_stored_image(filename)
+def remove_stored_image(filename: str | None, *, category: str = "profile") -> None:
+    path = resolve_stored_image(filename, category=category)
     if path is None:
         return
     try:

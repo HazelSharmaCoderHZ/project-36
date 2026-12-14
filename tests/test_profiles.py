@@ -42,7 +42,8 @@ def upload(client, data, filename="photo.png", content_type="image/png", headers
 def profile_client(auth_client, tmp_path, monkeypatch):
     from backend.profiles import storage
 
-    monkeypatch.setattr(storage, "upload_root", lambda: tmp_path / "private-profile-files")
+    base = tmp_path / "private-profile-files"
+    monkeypatch.setattr(storage, "upload_root", lambda category="profile": base / "posts" if category == "post" else base)
     return auth_client
 
 

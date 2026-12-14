@@ -4,7 +4,7 @@
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The authenticated frontend has a real current-account profile alongside clearly labelled fictional feed previews; the backend provides session authentication, private profile editing, local profile-image storage, and SQLite persistence. Social publishing, public discovery, AI inference, and password recovery are not implemented.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The authenticated frontend has real private image posts and a current-account profile alongside a separate fictional preview mode; the backend provides session authentication and SQLite persistence. Likes, comments, follows, public discovery, AI inference, and password recovery are not implemented.
 
 ## Constraints
 
@@ -94,9 +94,9 @@ Auth routes:
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
 
-## Current-account profile
+## Current-account profile and posts
 
-The authenticated profile screen displays the account's real username, display name, biography, creation date, and database-derived post/follower/following counts. Edit Profile updates only the signed-in account. Existing `users` columns support these fields, so Day 4 requires no Alembic migration. New accounts begin with their username as display name, no biography, no profile picture, and zero real posts/follows unless those records exist in SQLite.
+The authenticated profile screen displays the account's real username, display name, biography, creation date, and database-derived post/follower/following counts. It also displays that user's real image-post grid. Edit Profile updates only the signed-in account. Existing `users` columns support these fields, so Day 4 required no Alembic migration. New accounts begin with their username as display name, no biography, no profile picture, and zero real posts/follows unless those records exist in SQLite.
 
 Profile API (all endpoints require the signed-in user's HttpOnly session cookie):
 
@@ -106,11 +106,22 @@ Profile API (all endpoints require the signed-in user's HttpOnly session cookie)
 - `GET /api/profile/picture` — retrieve only the signed-in account's own picture
 - `DELETE /api/profile/picture` — remove the signed-in account's picture
 
-Profile writes require the same trusted-origin CSRF token as authentication. Inputs are normalized and checked as plain text. Image content is decoded (the filename and claimed MIME type are not trusted), limited to 6,000 pixels per side and 24 megapixels, and re-encoded to strip EXIF and other embedded metadata. Animated images, malformed files, and SVG are rejected. Generated random filenames are stored in `data/profile_uploads/`, which is excluded from Git. Pictures are private and have no public URL or profile-discovery route in this phase. The frontend fetches the image with session credentials and uses an in-memory object URL.
+Profile writes require the same trusted-origin CSRF token as authentication. Inputs are normalized and checked as plain text. Image content is decoded (the filename and claimed MIME type are not trusted), limited to 6,000 pixels per side and 24 megapixels, and re-encoded to strip EXIF and other embedded metadata. Animated images, malformed files, and SVG are rejected. Generated random filenames are stored in `data/profile_uploads/`, which is excluded from Git. Profile pictures are private and retrievable only by their owner; no public profile route exists. The frontend fetches private images with session credentials and uses in-memory object URLs.
+
+Post API (all reads require the signed-in user's session; writes also require a trusted-origin CSRF token):
+
+- `POST /api/posts` — multipart `file` plus optional `caption` (up to 2,200 characters); one image per post
+- `GET /api/posts/feed?limit=12&offset=0` — paginated home feed; currently returns only the signed-in user's posts
+- `GET /api/posts/me?limit=12&offset=0` — paginated posts for the signed-in account
+- `GET /api/posts/{id}` and `GET /api/posts/{id}/image` — retrieve only a post owned by the signed-in account
+- `PATCH /api/posts/{id}` — update the caption
+- `DELETE /api/posts/{id}` — delete the post and its stored image
+
+Post images use the same JPEG/PNG/WebP decoding and metadata-stripping pipeline and the same 5 MiB, 6,000-pixel-per-side, 24-megapixel limits as profile pictures. They are stored under the ignored `data/profile_uploads/posts/` directory with random filenames. The owner check applies to the post row and its image route. Until follow and privacy permissions exist, no other account's posts appear in the real feed or can be retrieved. Real post responses show database-derived like/comment counts (currently zero unless rows exist); likes, comments, saves, and sharing remain disabled. The eight fictional accounts and synthetic engagement appear only after selecting **Fictional preview** and are never mixed into real profile counts or feed data.
 
 Sessions expire after 30 minutes and there is no refresh token. Logout removes the browser cookie; as JWTs are stateless, a separately copied token cannot be revoked and remains usable only until its expiry. Login rate limits are process-local and reset when the API restarts. Use a shared rate-limit store and token revocation if deployment later needs multi-worker enforcement or immediate revocation.
 
-The authenticated feed labels its sample identities and posts as fictional preview data. The signed-in user's profile is real and separate from those sample accounts. Search, follow, likes, comments, saving, posting, BeforePost, CommentPilot, and report/block actions are not connected to backend endpoints. No public messaging, profile sharing, or user discovery is enabled. Email verification and password recovery are not available.
+The signed-in user's profile and image posts are real and separate from sample accounts. The **Fictional preview** feed labels all synthetic identities and engagement. Search, follow, likes, comments, saving, BeforePost analysis, CommentPilot analysis, and report/block actions are not connected to backend endpoints. No public messaging, profile sharing, or user discovery is enabled. Email verification and password recovery are not available.
 
 ## Verify
 
@@ -120,14 +131,15 @@ npm run build
 git diff --check
 ```
 
-Backend tests apply migrations to isolated temporary SQLite databases and store test uploads in temporary directories. The Starlette TestClient/httpx deprecation warning is known; tests still pass. Browser automation was unavailable in the local environment, so the Day 4 profile screen has not been browser-verified.
+Backend tests apply migrations to isolated temporary SQLite databases and store test uploads in temporary directories. The Starlette TestClient/httpx deprecation warning is known; tests still pass. Browser automation is unavailable in the local environment, so Day 5 feed/composer behavior has not been browser-verified.
 
-Latest Day 4 verification: **46 backend tests passed**; Vite 7.3.8 production build passed; Alembic `upgrade head`, `current`, and `check` passed on a temporary database (`f27b86fdd538` remains head, with no schema migration needed); `git diff --check` passed. Browser layout and interactions for the profile screen remain unverified because no browser tool/package is available in the local environment.
+Latest Day 5 verification is recorded in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Browser layout and interaction checks remain unverified because no browser tool/package is available in the local environment.
 
 ## Project areas
 
 - `backend/auth/` — auth routes, request schemas, JWT/password/CSRF helpers
 - `backend/profiles/` — authenticated profile API and private image validation/storage
+- `backend/posts/` — private image-post APIs and paginated current-user feed
 - `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
 - `src/` — React application, auth pages/client, and centralized fictional preview content
 - `public/images/` — original local SVG illustrations
