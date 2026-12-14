@@ -4,7 +4,7 @@
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The current frontend contains an authenticated social UI preview with fictional posts; the backend provides session authentication and SQLite persistence. Social publishing, discovery, AI inference, and password recovery are not implemented.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The authenticated frontend has a real current-account profile alongside clearly labelled fictional feed previews; the backend provides session authentication, private profile editing, local profile-image storage, and SQLite persistence. Social publishing, public discovery, AI inference, and password recovery are not implemented.
 
 ## Constraints
 
@@ -43,7 +43,7 @@ python -m alembic upgrade head
 python -m alembic current
 ```
 
-The migration creates the schema only. It does not create accounts or seed demo content. The default local database currently contains zero users and posts. Frontend sample identities and posts are centralized in `src/brand.js`, are labeled fictional in the UI, and are never sent to or stored by the backend.
+The migration creates the schema only. It does not create accounts or seed demo content; accounts are created only through registration. Frontend sample identities and posts are centralized in `src/brand.js`, are labeled fictional in the UI, and are never sent to or stored by the backend.
 
 ## Authentication configuration
 
@@ -94,9 +94,23 @@ Auth routes:
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
 
+## Current-account profile
+
+The authenticated profile screen displays the account's real username, display name, biography, creation date, and database-derived post/follower/following counts. Edit Profile updates only the signed-in account. Existing `users` columns support these fields, so Day 4 requires no Alembic migration. New accounts begin with their username as display name, no biography, no profile picture, and zero real posts/follows unless those records exist in SQLite.
+
+Profile API (all endpoints require the signed-in user's HttpOnly session cookie):
+
+- `GET /api/profile/me` — current account and actual relationship/content counts
+- `PATCH /api/profile/me` — update `display_name` (1–80 characters) and/or `bio` (up to 300 characters)
+- `PUT /api/profile/picture` — multipart field `file`; JPEG, PNG, or WebP only, maximum 5 MiB
+- `GET /api/profile/picture` — retrieve only the signed-in account's own picture
+- `DELETE /api/profile/picture` — remove the signed-in account's picture
+
+Profile writes require the same trusted-origin CSRF token as authentication. Inputs are normalized and checked as plain text. Image content is decoded (the filename and claimed MIME type are not trusted), limited to 6,000 pixels per side and 24 megapixels, and re-encoded to strip EXIF and other embedded metadata. Animated images, malformed files, and SVG are rejected. Generated random filenames are stored in `data/profile_uploads/`, which is excluded from Git. Pictures are private and have no public URL or profile-discovery route in this phase. The frontend fetches the image with session credentials and uses an in-memory object URL.
+
 Sessions expire after 30 minutes and there is no refresh token. Logout removes the browser cookie; as JWTs are stateless, a separately copied token cannot be revoked and remains usable only until its expiry. Login rate limits are process-local and reset when the API restarts. Use a shared rate-limit store and token revocation if deployment later needs multi-worker enforcement or immediate revocation.
 
-The authenticated feed labels its sample identities and posts as fictional preview data. Search, follow, likes, comments, saving, posting, BeforePost, CommentPilot, and report/block actions are not connected to backend endpoints. No public messaging or user discovery is enabled. Email verification and password recovery are not available.
+The authenticated feed labels its sample identities and posts as fictional preview data. The signed-in user's profile is real and separate from those sample accounts. Search, follow, likes, comments, saving, posting, BeforePost, CommentPilot, and report/block actions are not connected to backend endpoints. No public messaging, profile sharing, or user discovery is enabled. Email verification and password recovery are not available.
 
 ## Verify
 
@@ -106,11 +120,14 @@ npm run build
 git diff --check
 ```
 
-Backend tests apply migrations to isolated temporary SQLite databases.
+Backend tests apply migrations to isolated temporary SQLite databases and store test uploads in temporary directories. The Starlette TestClient/httpx deprecation warning is known; tests still pass. Browser automation was unavailable in the local environment, so the Day 4 profile screen has not been browser-verified.
+
+Latest Day 4 verification: **46 backend tests passed**; Vite 7.3.8 production build passed; Alembic `upgrade head`, `current`, and `check` passed on a temporary database (`f27b86fdd538` remains head, with no schema migration needed); `git diff --check` passed. Browser layout and interactions for the profile screen remain unverified because no browser tool/package is available in the local environment.
 
 ## Project areas
 
 - `backend/auth/` — auth routes, request schemas, JWT/password/CSRF helpers
+- `backend/profiles/` — authenticated profile API and private image validation/storage
 - `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
 - `src/` — React application, auth pages/client, and centralized fictional preview content
 - `public/images/` — original local SVG illustrations
@@ -119,7 +136,3 @@ Backend tests apply migrations to isolated temporary SQLite databases.
 - `docs/` — project notes and asset provenance
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for actual test results and remaining work.
-- `python -m pytest`: **22 passed**. Tests use isolated temporary SQLite databases for migration, persistence, foreign-key enforcement, duplicate relationship rejection, self-follow/self-block rejection, unique username/email constraints, authentication flows, CSRF/CORS, and login rate limiting.
-- `npm run build`: **passed** with Vite 7.3.8.
-- Starlette TestClient still warns that using httpx with starlette.testclient is deprecated; tests pass.
-- Chrome checks exercised registration, login, logout, and session restoration and measured login/register plus feed layouts at 375px, 768px, and 1440px. No horizontal overflow or JavaScript exceptions were observed.

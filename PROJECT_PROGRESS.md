@@ -26,7 +26,7 @@
 - [x] SQLite + SQLAlchemy 2.x + Alembic models and initial migration; analysis-result association schema included for later sentiment/opinion work.
 - [x] Constraints for unique username/email and duplicate likes/follows/saves/blocks; self-follow/self-block rejection; timestamps, indexes, and foreign keys.
 - [x] SQLite FK enforcement enabled.
-- [x] Default local database migrated, schema only; zero user and post rows. No frontend demo content is inserted in SQLite.
+- [x] Default local database migrated, schema only; at initialization it contained zero user and post rows. No frontend demo content is inserted in SQLite.
 
 ## Day 3 — Authentication
 
@@ -40,26 +40,39 @@
 - [x] Existing feed is shown only after authentication and explicitly discloses that its posts/accounts are fictional previews.
 - [x] No schema changes, automatic demo-account seeding, public discovery, messaging, email verification, or password recovery.
 
+## Day 4 — Persistent user profiles
+
+- [x] Added authenticated `GET/PATCH /api/profile/me` and authenticated `GET/PUT/DELETE /api/profile/picture`; writes require trusted-origin CSRF validation.
+- [x] Profile responses contain username, display name, biography, account creation timestamp, actual post/follower/following counts, and picture availability. Email, password hash, and auth token are not exposed.
+- [x] Reused the existing `users.display_name`, `bio`, `avatar_path`, and `created_at` columns. No migration was needed; Alembic check reports no schema drift.
+- [x] Added normalized plain-text validation and limits: display name 1–80 characters; biography up to 300 characters.
+- [x] Added local profile image storage in ignored `data/profile_uploads/`. Uploads are decoded from image bytes (JPEG/PNG/WebP only), limited to 5 MiB, 6,000 pixels per side and 24 megapixels, re-encoded without metadata, assigned random filenames, and removed safely when replaced or deleted. SVG, malformed, animated and oversized images are rejected.
+- [x] Profile reads and picture retrieval are private to the signed-in account. No public profile route or image URL was added.
+- [x] Added the responsive signed-in profile screen, real account counts and creation date, edit modal, image preview, remove-photo action, success/loading/error states, and empty-post state. Fictional demo identities remain separately labelled in feed previews.
+- [x] No post creation, BeforePost intelligence, CommentPilot intelligence, public discovery, or messaging added.
+
 ## Verification results
 
-- Backend suite: **22 passed** with temporary per-test databases; includes registration, duplicate and invalid input, Argon2 storage, login/credentials, /me, unauthorized/invalid/expired tokens, logout, CSRF/CORS, rate limits, database constraints/persistence, and health.
+- Day 3 backend suite before profile work: **22 passed**.
+- Day 4 full backend suite: **46 passed** with temporary SQLite databases and temporary image directories. Profile tests cover privacy/ownership, actual counts, updates, persistence after reconnect, invalid values, JPEG/PNG/WebP decoding, metadata stripping, invalid/SVG/oversized/dimension-limited images, replacement/removal, CSRF, and trusted CORS methods.
+- Alembic `upgrade head`, `current`, and `check`: **passed** on a temporary database; current revision remains `f27b86fdd538 (head)` and no migration was required.
 - Frontend production build: **passed** with Vite 7.3.8.
-- git diff --check: passed.
-- Browser checks: Chrome exercised registration, login, logout, refresh session restoration, and authenticated feed at 375px, 768px, and 1440px. No horizontal overflow or JavaScript exceptions observed. Browser used a temporary local API/database and fictional test account.
+- `git diff --check`: passed.
+- Browser verification: unavailable in this environment (no browser automation package or browser executable detected). Day 4 profile layout and interactions remain unverified in a browser.
 - Existing Starlette TestClient deprecation warning about httpx remains.
 
 ## Security behavior and limitations
 
 - Sessions expire after 30 minutes. Logout clears browser cookies; because JWTs are stateless, a separately copied token remains usable until expiry. There is no refresh token or server-side revocation list.
 - Login limiting is in-memory per API process and resets on restart; it is suitable only for this single-developer foundation, not multi-worker deployment.
-- Browser session restoration and auth screens are implemented; public social endpoints remain future work.
+- Browser session restoration, auth screens, and current-account profile API/UI are implemented; public social endpoints remain future work.
 - Password recovery and email verification are unavailable.
 
 ## Next work
 
-- Persisted post/feed interactions, image upload, reporting/blocking workflows, and genuine social APIs.
+- Persisted post/feed interactions, reporting/blocking workflows, and genuine social APIs.
 - Sentiment/opinion model implementation and evaluation.
 - Broader accessibility/security review, production deployment configuration, and shared rate-limit/token-revocation design if deployment requires them.
 - Commercial clearance for the provisional Vibly name.
 
-No commit or push was made for Day 3.
+Day 3 authentication was committed as `6e204f2` and pushed to `origin/main` before Day 4 profile work.

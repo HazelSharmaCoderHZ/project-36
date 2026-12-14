@@ -46,6 +46,7 @@ dataset/
 *.sqlite
 data/*.db
 data/*.sqlite*
+data/profile_uploads/
 *.joblib
 *.pkl
 *.pt

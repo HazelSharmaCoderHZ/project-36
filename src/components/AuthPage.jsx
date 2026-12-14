@@ -46,7 +46,7 @@ export default function AuthPage({ mode, onAuthenticated, navigate, serviceError
           ? { username: normalizedUsername, email: email.trim(), password }
           : { username_or_email: username.trim(), password },
       })
-      onAuthenticated(toSessionUser(user))
+      await onAuthenticated(toSessionUser(user))
     } catch (requestError) {
       setError(requestError.message)
     } finally {

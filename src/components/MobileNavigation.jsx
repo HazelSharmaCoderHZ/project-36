@@ -1,2 +1,2 @@
-import {Bookmark,Compass,House,PlusSquare,Search} from 'lucide-react'
-export default function MobileNavigation({active,navigate,create}){return <nav className="mobile-nav" aria-label="Mobile navigation">{[['Home',House],['Search',Search],['Create',PlusSquare],['Explore',Compass],['Saved',Bookmark]].map(([name,Icon])=><button key={name} aria-label={name} className={active===name?'active':''} onClick={()=>name==='Create'?create():navigate(name)}><Icon size={23}/></button>)}</nav>}
+import {Compass,House,PlusSquare,Search,UserRound} from 'lucide-react'
+export default function MobileNavigation({active,navigate,create}){return <nav className="mobile-nav" aria-label="Mobile navigation">{[['Home',House],['Search',Search],['Create',PlusSquare],['Explore',Compass],['Profile',UserRound]].map(([name,Icon])=><button key={name} aria-label={name} className={active===name?'active':''} onClick={()=>name==='Create'?create():navigate(name)}><Icon size={23}/></button>)}</nav>}

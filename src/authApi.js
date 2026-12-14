@@ -11,7 +11,8 @@ export async function fetchCsrfToken() {
 
 export async function authRequest(path, { method = 'GET', body } = {}) {
   const headers = { Accept: 'application/json' }
-  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  const multipart = typeof FormData !== 'undefined' && body instanceof FormData
+  if (body !== undefined && !multipart) headers['Content-Type'] = 'application/json'
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     headers['X-CSRF-Token'] = await fetchCsrfToken()
   }
@@ -19,7 +20,7 @@ export async function authRequest(path, { method = 'GET', body } = {}) {
     method,
     credentials: 'include',
     headers,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -39,6 +40,24 @@ export function toSessionUser(user) {
     handle: user.username,
     name: user.display_name,
     avatar: null,
+    isPreview: false,
+  }
+}
+
+export async function loadCurrentProfile() {
+  const profile = await authRequest('/api/profile/me')
+  let avatar = null
+  if (profile.has_profile_picture) {
+    const response = await fetch(`${API_BASE}/api/profile/picture`, { credentials: 'include' })
+    if (!response.ok) throw new Error('Could not load your profile picture.')
+    avatar = URL.createObjectURL(await response.blob())
+  }
+  return {
+    ...profile,
+    username: profile.username,
+    handle: profile.username,
+    name: profile.display_name,
+    avatar,
     isPreview: false,
   }
 }
