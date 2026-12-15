@@ -15,6 +15,20 @@ def clean_caption(value: str) -> str:
     return value
 
 
+COMMENT_MAX_LENGTH = 1000
+
+
+def clean_comment(value: str) -> str:
+    value = unicodedata.normalize("NFC", value.replace("\r\n", "\n").replace("\r", "\n")).strip()
+    if not value:
+        raise ValueError("Comment cannot be empty.")
+    if len(value) > COMMENT_MAX_LENGTH:
+        raise ValueError(f"Comment must be at most {COMMENT_MAX_LENGTH} characters.")
+    if any(unicodedata.category(char) in {"Cc", "Cs"} and char not in "\n\t" for char in value):
+        raise ValueError("Comment contains unsupported control characters.")
+    return value
+
+
 class CaptionUpdate(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=False, extra="forbid")
 
@@ -24,6 +38,17 @@ class CaptionUpdate(BaseModel):
     @classmethod
     def normalize_caption(cls, value: str) -> str:
         return clean_caption(value)
+
+
+class CommentInput(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=False, extra="forbid")
+
+    body: str = Field(max_length=COMMENT_MAX_LENGTH)
+
+    @field_validator("body")
+    @classmethod
+    def normalize_body(cls, value: str) -> str:
+        return clean_comment(value)
 
 
 class PostAuthor(BaseModel):
@@ -40,6 +65,8 @@ class PostView(BaseModel):
     created_at: datetime
     like_count: int
     comment_count: int
+    liked_by_current_user: bool
+    can_comment: bool = True
 
 
 class PostPage(BaseModel):
@@ -51,4 +78,33 @@ class PostPage(BaseModel):
 
 
 class PostDeleted(BaseModel):
+    deleted: bool
+
+
+class LikeResult(BaseModel):
+    post_id: int
+    like_count: int
+    liked_by_current_user: bool
+
+
+class CommentView(BaseModel):
+    id: int
+    post_id: int
+    author: PostAuthor
+    body: str
+    created_at: datetime
+    updated_at: datetime
+    can_edit: bool
+    can_delete: bool
+
+
+class CommentPage(BaseModel):
+    items: list[CommentView]
+    total: int
+    limit: int
+    offset: int
+    has_more: bool
+
+
+class CommentDeleted(BaseModel):
     deleted: bool

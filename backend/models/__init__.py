@@ -6,6 +6,7 @@ from backend.models.social import (
     Comment,
     Follow,
     Like,
+    Notification,
     Post,
     Report,
     SavedPost,
@@ -13,6 +14,6 @@ from backend.models.social import (
 )
 
 __all__ = [
-    "AnalysisResult", "Block", "Comment", "Follow", "Like", "Post",
+    "AnalysisResult", "Block", "Comment", "Follow", "Like", "Notification", "Post",
     "Report", "SavedPost", "User",
 ]

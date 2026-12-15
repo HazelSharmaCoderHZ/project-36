@@ -1,3 +1,4 @@
+import os
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Header, HTTPException, Request, Response, UploadFile, status
@@ -8,6 +9,7 @@ from sqlalchemy.orm import Session
 from backend.auth.dependencies import get_current_user
 from backend.auth.security import enforce_csrf
 from backend.database.config import get_db
+from backend.access import blocked_user_ids, can_view_user, is_blocked_between
 from backend.models import Follow, Post, User
 from backend.profiles.schemas import ProfileUpdate, ProfileView
 from backend.profiles.storage import (
@@ -24,10 +26,28 @@ DbSession = Annotated[Session, Depends(get_db)]
 CsrfHeader = Annotated[str | None, Header(alias="X-CSRF-Token")]
 
 
-def profile_view(user: User, db: Session) -> ProfileView:
+def profile_view(user: User, db: Session, viewer_id: int | None = None) -> ProfileView:
     post_count = db.scalar(select(func.count(Post.id)).where(Post.author_id == user.id)) or 0
-    follower_count = db.scalar(select(func.count(Follow.id)).where(Follow.followed_id == user.id)) or 0
-    following_count = db.scalar(select(func.count(Follow.id)).where(Follow.follower_id == user.id)) or 0
+    blocked_ids = blocked_user_ids(db, viewer_id if viewer_id is not None else user.id)
+    follower_count = db.scalar(
+        select(func.count(Follow.id)).where(
+            Follow.followed_id == user.id,
+            Follow.state == "accepted",
+            Follow.follower_id.not_in(blocked_ids),
+        )
+    ) or 0
+    following_count = db.scalar(
+        select(func.count(Follow.id)).where(
+            Follow.follower_id == user.id,
+            Follow.state == "accepted",
+            Follow.followed_id.not_in(blocked_ids),
+        )
+    ) or 0
+    viewer_id = user.id if viewer_id is None else viewer_id
+    relationship = "self" if viewer_id == user.id else "none"
+    if viewer_id != user.id:
+        relation = db.scalar(select(Follow).where(Follow.follower_id == viewer_id, Follow.followed_id == user.id))
+        relationship = relation.state if relation else "none"
     return ProfileView(
         id=user.id,
         username=user.username,
@@ -38,6 +58,8 @@ def profile_view(user: User, db: Session) -> ProfileView:
         follower_count=follower_count,
         following_count=following_count,
         has_profile_picture=bool(user.avatar_path),
+        is_private=user.is_private,
+        relationship_status=relationship,
     )
 
 
@@ -45,6 +67,16 @@ def profile_view(user: User, db: Session) -> ProfileView:
 def get_profile(response: Response, db: DbSession, user: User = Depends(get_current_user)) -> ProfileView:
     response.headers["Cache-Control"] = "private, no-store"
     return profile_view(user, db)
+
+
+@router.get("/users/{user_id}", response_model=ProfileView)
+def get_authorized_profile(user_id: int, response: Response, db: DbSession, viewer: User = Depends(get_current_user)) -> ProfileView:
+    target = db.get(User, user_id)
+    local_preview = os.getenv("APP_ENV", "development").casefold() != "production" and os.getenv("VIBLY_ENABLE_LOCAL_TEST_SEARCH", "false").casefold() == "true"
+    if target is None or is_blocked_between(db, viewer.id, target.id) or (not can_view_user(db, viewer.id, target.id) and not local_preview):
+        raise HTTPException(status_code=404, detail="Account not found.")
+    response.headers["Cache-Control"] = "private, no-store"
+    return profile_view(target, db, viewer.id)
 
 
 @router.patch("/me", response_model=ProfileView)
@@ -111,6 +143,19 @@ def get_profile_picture(user: User = Depends(get_current_user)) -> FileResponse:
         media_type=media_type,
         headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.get("/users/{user_id}/picture")
+def get_authorized_profile_picture(user_id: int, db: DbSession, viewer: User = Depends(get_current_user)) -> FileResponse:
+    target = db.get(User, user_id)
+    local_preview = os.getenv("APP_ENV", "development").casefold() != "production" and os.getenv("VIBLY_ENABLE_LOCAL_TEST_SEARCH", "false").casefold() == "true"
+    if target is None or is_blocked_between(db, viewer.id, target.id) or (not can_view_user(db, viewer.id, target.id) and not local_preview):
+        raise HTTPException(status_code=404, detail="Profile picture not found.")
+    path = resolve_stored_image(target.avatar_path)
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail="Profile picture not found.")
+    media_type = {".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[path.suffix]
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
 
 
 @router.delete("/picture", response_model=ProfileView)

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy import (
     CheckConstraint,
+    Boolean,
     DateTime,
     ForeignKey,
     Index,
@@ -9,6 +10,8 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    true,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,11 +33,15 @@ class User(Base):
     display_name: Mapped[str] = mapped_column(String(80), nullable=False)
     bio: Mapped[str | None] = mapped_column(String(300))
     avatar_path: Mapped[str | None] = mapped_column(String(255))
+    is_test_account: Mapped[bool] = mapped_column(default=False, nullable=False)
+    is_private: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    comment_permission: Mapped[str] = mapped_column(String(12), default="followers", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
     posts: Mapped[list["Post"]] = relationship(back_populates="author", cascade="all, delete-orphan")
     comments: Mapped[list["Comment"]] = relationship(back_populates="author", cascade="all, delete-orphan")
+    notifications: Mapped[list["Notification"]] = relationship(foreign_keys="Notification.recipient_id", cascade="all, delete-orphan")
 
 
 class Post(Base):
@@ -93,9 +100,36 @@ class Follow(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     follower_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     followed_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    state: Mapped[str] = mapped_column(String(12), default="pending", nullable=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
     follower: Mapped[User] = relationship(foreign_keys=[follower_id])
     followed: Mapped[User] = relationship(foreign_keys=[followed_id])
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        CheckConstraint("recipient_id != actor_id", name="ck_notifications_not_self"),
+        Index("ix_notifications_recipient_created", "recipient_id", "created_at"),
+        Index("ix_notifications_recipient_read", "recipient_id", "is_read"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    recipient_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    actor_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    event_key: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    post_id: Mapped[int | None] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"))
+    comment_id: Mapped[int | None] = mapped_column(ForeignKey("comments.id", ondelete="CASCADE"))
+    like_id: Mapped[int | None] = mapped_column(ForeignKey("likes.id", ondelete="CASCADE"))
+    follow_id: Mapped[int | None] = mapped_column(ForeignKey("follows.id", ondelete="CASCADE"))
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
+    actor: Mapped[User] = relationship(foreign_keys=[actor_id])
+    post: Mapped[Post | None] = relationship()
+    comment: Mapped[Comment | None] = relationship()
+    like: Mapped[Like | None] = relationship()
+    follow: Mapped[Follow | None] = relationship()
 
 
 class SavedPost(Base):

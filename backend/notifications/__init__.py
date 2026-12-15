@@ -1,0 +1,1 @@
+"""Authorized activity notification API."""

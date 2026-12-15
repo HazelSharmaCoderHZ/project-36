@@ -61,8 +61,8 @@ def test_profile_is_authenticated_private_and_contains_real_counts(profile_clien
         db.add(other)
         db.flush()
         db.add(Post(author_id=owner.id, image_path="private-test.png", caption="test"))
-        db.add(Follow(follower_id=other.id, followed_id=owner.id))
-        db.add(Follow(follower_id=owner.id, followed_id=other.id))
+        db.add(Follow(follower_id=other.id, followed_id=owner.id, state="accepted"))
+        db.add(Follow(follower_id=owner.id, followed_id=other.id, state="accepted"))
         db.commit()
 
     response = profile_client.get("/api/profile/me")

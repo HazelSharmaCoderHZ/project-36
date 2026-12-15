@@ -30,6 +30,7 @@ def expected_tables():
     return {
         "alembic_version", "users", "posts", "comments", "likes", "follows",
         "saved_posts", "reports", "blocks", "analysis_results",
+        "notifications",
     }
 
 

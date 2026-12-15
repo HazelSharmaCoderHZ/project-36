@@ -10,6 +10,11 @@ export function getCurrentPosts({ limit = 50, offset = 0 } = {}) {
   return authRequest(`/api/posts/me?${query}`)
 }
 
+export function getPostComments(postId, { limit = 20, offset = 0 } = {}) {
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+  return authRequest(`/api/posts/${postId}/comments?${query}`)
+}
+
 export async function loadPrivatePostImage(imageUrl) {
   const response = await fetch(`${API_BASE}${imageUrl}`, { credentials: 'include' })
   if (!response.ok) throw new Error('Could not load a private post image.')

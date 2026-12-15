@@ -36,6 +36,7 @@ credentials/
 # Data and model artifacts
 data/*
 !data/.gitkeep
+!data/demo_accounts.json
 datasets/
 dataset/
 *.jsonl
@@ -47,6 +48,7 @@ dataset/
 data/*.db
 data/*.sqlite*
 data/profile_uploads/
+data/test_uploads/
 *.joblib
 *.pkl
 *.pt

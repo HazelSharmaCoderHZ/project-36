@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { LoaderCircle, Plus } from 'lucide-react'
 import { demoPosts } from '../brand'
 import { displayPostTime, getHomeFeed, loadPrivatePostImage } from '../postApi'
+import { loadAuthorizedAvatar } from '../socialApi'
 import Avatar from './Avatar'
 import PostCard from './PostCard'
 
 const PAGE_SIZE = 12
 
-export default function Feed({ onCreate, onCommentPilot, currentUser, refreshKey, onPostChanged, previewMode, onPreviewModeChange }) {
+export default function Feed({ onCreate, onCommentPilot, currentUser, refreshKey, onPostChanged, previewMode, onPreviewModeChange, focusPostId, onFocusHandled }) {
   const [posts, setPosts] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -15,25 +16,45 @@ export default function Feed({ onCreate, onCommentPilot, currentUser, refreshKey
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
   const imageUrls = useRef(new Set())
+  const avatarCache = useRef(new Map())
+
+  useEffect(() => {
+    if (!focusPostId || loading) return
+    const target = document.querySelector(`[data-post-id="${focusPostId}"]`)
+    if (!target && hasMore) { if (!loadingMore) loadMore(); return }
+    const timer = window.setTimeout(() => {
+      target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      onFocusHandled?.()
+    }, 150)
+    return () => window.clearTimeout(timer)
+  }, [focusPostId, loading, posts, hasMore, loadingMore, onFocusHandled])
+
+  async function hydratePost(post) {
+    const image = await loadPrivatePostImage(post.image_url)
+    let avatar = currentUser.id === post.author.id ? currentUser.avatar : null
+    if (!avatar && currentUser.id !== post.author.id) {
+      if (!avatarCache.current.has(post.author.id)) {
+        avatarCache.current.set(post.author.id, loadAuthorizedAvatar(post.author.id).then(url => {
+          if (url) imageUrls.current.add(url)
+          return url
+        }).catch(() => null))
+      }
+      avatar = await avatarCache.current.get(post.author.id)
+    }
+    return { ...post, image, name: post.author.display_name, handle: post.author.username, avatar, time: displayPostTime(post.created_at), preview: false }
+  }
 
   useEffect(() => {
     let active = true
     for (const url of imageUrls.current) URL.revokeObjectURL(url)
     imageUrls.current.clear()
+    avatarCache.current.clear()
     setPosts([])
     setLoading(true)
     setError('')
     getHomeFeed({ limit: PAGE_SIZE, offset: 0 })
       .then(async page => {
-        const hydrated = await Promise.all(page.items.map(async post => ({
-          ...post,
-          image: await loadPrivatePostImage(post.image_url),
-          name: post.author.display_name,
-          handle: post.author.username,
-          avatar: currentUser.avatar,
-          time: displayPostTime(post.created_at),
-          preview: false,
-        })))
+        const hydrated = await Promise.all(page.items.map(hydratePost))
         for (const post of hydrated) imageUrls.current.add(post.image)
         if (active) {
           setPosts(hydrated)
@@ -49,23 +70,16 @@ export default function Feed({ onCreate, onCommentPilot, currentUser, refreshKey
       active = false
       for (const url of imageUrls.current) URL.revokeObjectURL(url)
       imageUrls.current.clear()
+      avatarCache.current.clear()
     }
-  }, [refreshKey, currentUser.avatar])
+  }, [refreshKey, currentUser.avatar, currentUser.id])
 
   async function loadMore() {
     setLoadingMore(true)
     setError('')
     try {
       const page = await getHomeFeed({ limit: PAGE_SIZE, offset: posts.length })
-      const hydrated = await Promise.all(page.items.map(async post => ({
-        ...post,
-        image: await loadPrivatePostImage(post.image_url),
-        name: post.author.display_name,
-        handle: post.author.username,
-        avatar: currentUser.avatar,
-        time: displayPostTime(post.created_at),
-        preview: false,
-      })))
+      const hydrated = await Promise.all(page.items.map(hydratePost))
       for (const post of hydrated) imageUrls.current.add(post.image)
       setPosts(existing => [...existing, ...hydrated])
       setHasMore(page.has_more)
@@ -95,11 +109,11 @@ export default function Feed({ onCreate, onCommentPilot, currentUser, refreshKey
           {demoPosts.map(post=><div id={post.id} key={post.id}><PostCard post={{...post,preview:true,owned:false}} commentPilot={onCommentPilot}/></div>)}
         </>
       : <>
-          <div className="private-feed-note">Your private feed · only your own posts are shown until follow permissions are available.</div>
+          <div className="private-feed-note">Posts from you and the people you follow.</div>
           {loading && <p className="feed-loading" role="status"><LoaderCircle className="spin" size={17}/> Loading your posts…</p>}
           {error && <p className="feed-error" role="alert">{error}</p>}
           {!loading && !error && posts.length === 0 && <section className="feed-empty"><div className="feed-empty-icon"><Plus size={24}/></div><h2>Your feed starts here</h2><p>Share an image and it will appear in your private feed.</p><button onClick={onCreate}>Create your first post</button></section>}
-          {posts.map(post=><PostCard key={post.id} post={post} commentPilot={onCommentPilot} onChanged={onPostChanged}/>)}
+          {posts.map(post=><PostCard key={post.id} post={post} currentUser={currentUser} commentPilot={onCommentPilot} onChanged={onPostChanged}/>)}
           {!loading && posts.length > 0 && <p className="feed-count">Showing {posts.length} of {total} posts</p>}
           {hasMore && <button className="feed-load-more" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more posts'}</button>}
         </>}

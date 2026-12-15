@@ -1,6 +1,8 @@
 import unicodedata
 from datetime import datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -54,3 +56,5 @@ class ProfileView(BaseModel):
     follower_count: int
     following_count: int
     has_profile_picture: bool
+    is_private: bool
+    relationship_status: Literal["self", "none", "pending", "accepted"] = "self"

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, Grid3X3, LoaderCircle, Settings2 } from 'lucide-react'
+import { CalendarDays, Grid3X3, LoaderCircle } from 'lucide-react'
 import { displayPostTime, getCurrentPosts, loadPrivatePostImage } from '../postApi'
 import Avatar from './Avatar'
 import EditProfileModal from './EditProfileModal'
+import SocialListModal from './SocialListModal'
 
 const PAGE_SIZE = 50
 
@@ -12,7 +13,7 @@ function joinedLabel(value) {
   return new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(date)
 }
 
-export default function ProfilePage({ user, onProfileUpdated, refreshKey }) {
+export default function ProfilePage({ user, onProfileUpdated, refreshKey, onChanged, openProfile, openEditor = false, onEditorOpened }) {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState('')
   const [posts, setPosts] = useState([])
@@ -20,7 +21,10 @@ export default function ProfilePage({ user, onProfileUpdated, refreshKey }) {
   const [loadingMore, setLoadingMore] = useState(false)
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState('')
+  const [listKind, setListKind] = useState('')
   const imageUrls = useRef(new Set())
+
+  useEffect(() => { if (openEditor) { setNotice(''); setEditing(true); onEditorOpened?.() } }, [openEditor, onEditorOpened])
 
   useEffect(() => {
     let active = true
@@ -91,12 +95,11 @@ export default function ProfilePage({ user, onProfileUpdated, refreshKey }) {
         <div className="profile-title-row">
           <h1 id="profile-title">{user.username}</h1>
           <button className="profile-edit-button" onClick={() => { setNotice(''); setEditing(true) }}>Edit profile</button>
-          <button className="profile-settings" aria-label="Profile settings are not available yet" title="Settings are planned for a later phase"><Settings2 size={19}/></button>
         </div>
         <div className="profile-counts" aria-label="Profile statistics">
           <span><b>{user.post_count}</b> posts</span>
-          <span><b>{user.follower_count}</b> followers</span>
-          <span><b>{user.following_count}</b> following</span>
+          <button onClick={() => setListKind('followers')}><b>{user.follower_count}</b> followers</button>
+          <button onClick={() => setListKind('following')}><b>{user.following_count}</b> following</button>
         </div>
         <div className="profile-bio"><b>{user.name}</b>{user.bio && <p>{user.bio}</p>}</div>
         <div className="profile-joined"><CalendarDays size={14}/> Joined {joinedLabel(user.created_at)}</div>
@@ -117,5 +120,6 @@ export default function ProfilePage({ user, onProfileUpdated, refreshKey }) {
     </figure>)}</div>}
     {hasMore && <button className="feed-load-more" onClick={loadMore} disabled={loadingMore}>{loadingMore ? 'Loading…' : 'Load more posts'}</button>}
     {editing && <EditProfileModal user={user} onClose={() => setEditing(false)} onSaved={saveProfile}/>}
+    {listKind && <SocialListModal userId={user.id} kind={listKind} isOwnProfile openProfile={openProfile} onChanged={onChanged} onClose={() => setListKind('')}/>}
   </main>
 }

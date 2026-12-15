@@ -1,4 +1,5 @@
 import io
+import os
 import re
 import secrets
 import warnings
@@ -20,7 +21,11 @@ class InvalidProfileImage(ValueError):
 def upload_root(category: str = "profile") -> Path:
     if category not in {"profile", "post"}:
         raise ValueError("Invalid image storage category.")
-    root = Path(__file__).resolve().parents[2] / "data" / "profile_uploads"
+    repository_root = Path(__file__).resolve().parents[2]
+    configured_root = os.getenv("VIBLY_UPLOAD_DIR")
+    root = Path(configured_root).expanduser() if configured_root else repository_root / "data" / "profile_uploads"
+    if not root.is_absolute():
+        root = repository_root / root
     if category == "post":
         root = root / "posts"
     return root.resolve()

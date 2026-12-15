@@ -1,10 +1,10 @@
-﻿# Vibly — Project 36
+# Vibly — Project 36
 
 **Share better. Connect smarter.**
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. The product direction includes image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The authenticated frontend has real private image posts and a current-account profile alongside a separate fictional preview mode; the backend provides session authentication and SQLite persistence. Likes, comments, follows, public discovery, AI inference, and password recovery are not implemented.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The authenticated frontend has real private image posts, likes, comments, profiles, follow requests, accepted-follow access, and opt-in local account search alongside a separate fictional preview mode. The backend provides session authentication and SQLite persistence. Search is restricted to local development, includes explicitly opted-in accounts (and explicitly seeded local fixtures), and is disabled in production. Public profiles, unrestricted discovery, messaging, AI inference, and password recovery are not implemented.
 
 ## Constraints
 
@@ -43,7 +43,9 @@ python -m alembic upgrade head
 python -m alembic current
 ```
 
-The migration creates the schema only. It does not create accounts or seed demo content; accounts are created only through registration. Frontend sample identities and posts are centralized in `src/brand.js`, are labeled fictional in the UI, and are never sent to or stored by the backend.
+Migrations create the schema only, including accepted-by-default status for historical follow rows so previously stored relationships retain their access. They do not create accounts or seed data. Normal accounts are created only through registration. Fictional preview and optional local test fixtures share the clearly labelled `data/demo_accounts.json`; the default database is never seeded automatically.
+
+The current migration head is `c42ef8610a97`. It replaces local discoverability with account privacy and creates persistent notifications. Accounts default to private and approved-followers-only comments. The migration preserves users, posts, comments, likes, and follows.
 
 ## Authentication configuration
 
@@ -103,25 +105,109 @@ Profile API (all endpoints require the signed-in user's HttpOnly session cookie)
 - `GET /api/profile/me` — current account and actual relationship/content counts
 - `PATCH /api/profile/me` — update `display_name` (1–80 characters) and/or `bio` (up to 300 characters)
 - `PUT /api/profile/picture` — multipart field `file`; JPEG, PNG, or WebP only, maximum 5 MiB
-- `GET /api/profile/picture` — retrieve only the signed-in account's own picture
+- `GET /api/profile/picture` - retrieve your own picture
+- `GET /api/profile/users/{user_id}` - retrieve an authorized profile
+- `GET /api/profile/users/{user_id}/picture` - retrieve a picture only when profile access is authorized
 - `DELETE /api/profile/picture` — remove the signed-in account's picture
 
-Profile writes require the same trusted-origin CSRF token as authentication. Inputs are normalized and checked as plain text. Image content is decoded (the filename and claimed MIME type are not trusted), limited to 6,000 pixels per side and 24 megapixels, and re-encoded to strip EXIF and other embedded metadata. Animated images, malformed files, and SVG are rejected. Generated random filenames are stored in `data/profile_uploads/`, which is excluded from Git. Profile pictures are private and retrievable only by their owner; no public profile route exists. The frontend fetches private images with session credentials and uses in-memory object URLs.
+Profile writes require the same trusted-origin CSRF token as authentication. Inputs are normalized and checked as plain text. Image content is decoded (the filename and claimed MIME type are not trusted), limited to 6,000 pixels per side and 24 megapixels, and re-encoded to strip EXIF and other embedded metadata. Animated images, malformed files, and SVG are rejected. Generated random filenames are stored in `data/profile_uploads/`, which is excluded from Git. A profile avatar is available in an authenticated local basic-profile preview; other profile/post content follows the account visibility rules. Blocks always prevent access. The frontend fetches private images with session credentials and uses in-memory object URLs.
 
 Post API (all reads require the signed-in user's session; writes also require a trusted-origin CSRF token):
 
 - `POST /api/posts` — multipart `file` plus optional `caption` (up to 2,200 characters); one image per post
-- `GET /api/posts/feed?limit=12&offset=0` — paginated home feed; currently returns only the signed-in user's posts
-- `GET /api/posts/me?limit=12&offset=0` — paginated posts for the signed-in account
-- `GET /api/posts/{id}` and `GET /api/posts/{id}/image` — retrieve only a post owned by the signed-in account
+- `GET /api/posts/feed?limit=12&offset=0` - paginated home feed with your posts, accepted follows, and locally public accounts
+- `GET /api/posts/users/{user_id}` - paginated posts for an authorized profile
+- `GET /api/posts/me?limit=12&offset=0` - paginated posts for the signed-in account
+- `GET /api/posts/{id}` and `GET /api/posts/{id}/image` - retrieve when you own the post, have accepted follow access, or the author is locally public
 - `PATCH /api/posts/{id}` — update the caption
 - `DELETE /api/posts/{id}` — delete the post and its stored image
 
-Post images use the same JPEG/PNG/WebP decoding and metadata-stripping pipeline and the same 5 MiB, 6,000-pixel-per-side, 24-megapixel limits as profile pictures. They are stored under the ignored `data/profile_uploads/posts/` directory with random filenames. The owner check applies to the post row and its image route. Until follow and privacy permissions exist, no other account's posts appear in the real feed or can be retrieved. Real post responses show database-derived like/comment counts (currently zero unless rows exist); likes, comments, saves, and sharing remain disabled. The eight fictional accounts and synthetic engagement appear only after selecting **Fictional preview** and are never mixed into real profile counts or feed data.
+Post images use the same JPEG/PNG/WebP decoding and metadata-stripping pipeline and the same 5 MiB, 6,000-pixel-per-side, 24-megapixel limits as profile pictures. They are stored under the ignored `data/profile_uploads/posts/` directory with random filenames. Post visibility is checked in the database for every feed, post, image, like, and comment request. Accepted follow access is revoked immediately by unfollow, follower removal, or blocking. Only post owners may edit or delete posts. Real post responses show database-derived like/comment counts and whether the signed-in user has liked the post. The eight fictional accounts and synthetic engagement appear only after selecting **Fictional preview** and are never mixed into real profile counts or feed data.
+
+Engagement endpoints (all are session-authenticated and scoped to posts visible through ownership or an accepted follow; state-changing requests require CSRF):
+
+- `PUT /api/posts/{id}/like` and `DELETE /api/posts/{id}/like` — idempotently like/unlike; response includes the database count and `liked_by_current_user`
+- `GET /api/posts/{id}/comments?limit=20&offset=0` — paginated comments on an authorized post
+- `POST /api/posts/{id}/comments` — create a comment with a plain-text body of 1–1,000 characters
+- `PATCH /api/posts/comments/{comment_id}` - edit only your own comment
+- `DELETE /api/posts/comments/{comment_id}` - delete your own comment or a comment on your own post
+
+Comment responses include a stable comment ID, safe author fields, body, and created/updated timestamps; email, password data, and tokens are never included. Comment text is rendered as plain text by React, not interpreted as markup. CommentPilot can later retrieve an authorized post's comments through the paginated GET endpoint and use their stable IDs/timestamps to associate future analysis results. No sentiment analysis endpoint or external AI service is used in this phase.
 
 Sessions expire after 30 minutes and there is no refresh token. Logout removes the browser cookie; as JWTs are stateless, a separately copied token cannot be revoked and remains usable only until its expiry. Login rate limits are process-local and reset when the API restarts. Use a shared rate-limit store and token revocation if deployment later needs multi-worker enforcement or immediate revocation.
 
-The signed-in user's profile and image posts are real and separate from sample accounts. The **Fictional preview** feed labels all synthetic identities and engagement. Search, follow, likes, comments, saving, BeforePost analysis, CommentPilot analysis, and report/block actions are not connected to backend endpoints. No public messaging, profile sharing, or user discovery is enabled. Email verification and password recovery are not available.
+The signed-in user's profile, image posts, likes, comments, follow graph, notifications, and authorized feed are persistent and separate from sample accounts. The **Fictional preview** feed labels synthetic identities, posts, comments, and engagement. New accounts are private by default but searchable by authenticated accounts inside the explicitly enabled local environment. Settings controls private/public visibility, comment permissions, blocked accounts, profile editing, and logout. No unauthenticated profile or post access is enabled. No public messaging, external AI processing, email verification, or password recovery is available.
+
+
+## Account privacy, local search, and follows
+
+Private accounts require follow approval before posts and engagement are visible. Their basic profile preview and profile avatar are visible to authenticated local accounts unless blocked. Public accounts expose posts only to authenticated users inside the enabled local environment, and new follows are accepted immediately. Switching private to public automatically accepts pending incoming requests; switching public to private preserves existing accepted followers while future requests require approval. Follow rows remain private and blocking overrides all access in both directions. Unblocking never restores removed follow relationships. Follower/following counts include accepted relationships only. Mutations require the trusted origin and CSRF token.
+
+Social API (all routes require authentication):
+
+- `PUT /api/social/follows/{user_id}` - send a pending request
+- `DELETE /api/social/follows/{user_id}` - cancel a pending request or unfollow an accepted account
+- `POST /api/social/follows/{user_id}/accept` and `/decline` - recipient decisions
+- `DELETE /api/social/followers/{user_id}` - remove a follower
+- `GET /api/social/requests` - incoming requests
+- `GET /api/social/users/{user_id}/followers` and `/following` - paginated lists for an authorized profile
+- `GET /api/social/users/{user_id}/relationship` - current relationship state
+- `PUT/DELETE /api/social/users/{user_id}/block` - block/unblock; `GET /api/social/blocks` lists your blocked accounts
+- `GET /api/social/search?q=...&limit=20&offset=0` - case-insensitive partial search across registered local accounts by username/display name
+
+Search returns 404 while disabled or in production, is limited to 30 requests per account per minute per API process, and never returns emails, biographies, profile pictures, or other sensitive fields. Enable the local directory by setting `VIBLY_ENABLE_LOCAL_TEST_SEARCH=true` in `backend\.env` (or the API process environment) and restarting the backend. Registered accounts are searchable by default within that gated directory; the frontend has no independent search flag. Search results open a basic profile preview. Private post access still requires an accepted follow. Search limiting is process-local and intended for the single-developer local setup.
+
+Settings API (authenticated; writes require CSRF): `GET /api/settings/privacy` returns `is_private`, whether public mode is available in the current environment, and `comment_permission`; `PATCH /api/settings/privacy` updates `is_private` and/or `comment_permission` (`followers` or `no_one`). Public mode can only be enabled in the explicitly configured local environment, requires sign-in for profile/post access, and is forcibly disabled in production. Comment creation is backend-enforced: the owner may comment on their own post, while another authorized viewer may comment only when the owner selects `followers`. Existing comments remain readable to authorized followers when new comments are disabled.
+
+Notifications API (authenticated; writes require CSRF): `GET /api/notifications` returns paginated activity, `GET /api/notifications/unread-count` returns the authorization-filtered unread count, `PATCH /api/notifications/{id}/read` marks one notification read, and `PATCH /api/notifications/read-all` marks all currently visible notifications read. Likes, comments, incoming private follow requests, accepted requests, and new followers create persistent notifications. Repeated idempotent likes/follows do not create duplicates. Blocking, post access, follow state, and deleted engagement are rechecked when listing or opening notification activity. The frontend polls the unread count every 15 seconds; no WebSockets are used.
+
+### Two-account local manual verification
+
+After applying migrations and starting the API and Vite, use two separate browser profiles (or one regular and one private window) and register one account in each. Search each username without changing settings; both should appear. Open the other account's profile. Before following, verify username, display name, avatar, bio and counts appear with “This account is private,” while post images, captions, engagement and follower identities remain inaccessible. Send a follow request and verify its notification; accept it from Notifications and confirm post access and follower lists. Like and comment on the post; verify the owner receives one notification for each action and the unread badge updates. Set comments to **No one** and verify commenting is rejected. Change the account to public, confirm the warning, and verify a third signed-in local account can see posts and follow immediately. Switch back to private: previously accepted followers retain access, while a new request waits for approval; verify blocking hides both profile/content and activity. Unblock and confirm removed relationships are not restored. Check desktop navigation at 1366×768 and 1440×900 (Settings remains visible without scrolling the page), 768px tablet, and 375px mobile (Notifications and Settings are reachable).
+
+### Optional isolated fictional test dataset
+
+The default database is never seeded. To try multi-account interactions, stop any API using the test database, apply migrations to an explicitly named test database, and invoke the seed script. It refuses production mode, the default database path, paths outside `data/`, missing opt-in flags, non-test filenames, and non-test accounts with conflicting demo usernames. It prompts for a test-only password without echoing it and stores only Argon2id hashes. It creates eight fictional accounts, generated initials avatars and placeholder images, synthetic posts and comments, plus an accepted-follow ring. Generated files stay under ignored `data/` paths.
+
+```powershell
+$env:APP_ENV = "development"
+$env:VIBLY_ENABLE_LOCAL_TEST_SEARCH = "true"
+$env:DATABASE_PATH = "data\vibly-test-day7.sqlite3"
+python -m alembic upgrade head
+python -m backend.scripts.seed_test_accounts `
+  --database data\vibly-test-day7.sqlite3 `
+  --uploads data\test_uploads\vibly-test-day7 `
+  --confirm-isolated-test-db
+```
+
+In the API PowerShell window, set the same test database, its separate image directory, and the local search opt-in before starting Uvicorn:
+
+```powershell
+$env:APP_ENV = "development"
+$env:DATABASE_PATH = "data\vibly-test-day7.sqlite3"
+$env:VIBLY_UPLOAD_DIR = "data\test_uploads\vibly-test-day7"
+$env:VIBLY_ENABLE_LOCAL_TEST_SEARCH = "true"
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 --env-file backend\.env
+```
+
+In the frontend PowerShell window, start Vite normally; the backend is the authority for enabling local search:
+
+```powershell
+npm run dev
+```
+
+To remove the disposable test data, stop the API first, verify both paths, and remove only the named test database and upload directory:
+
+```powershell
+$testDatabase = (Resolve-Path -LiteralPath "data\vibly-test-day7.sqlite3").Path
+$defaultDatabase = [IO.Path]::GetFullPath("data\vibly.db")
+if ($testDatabase -eq $defaultDatabase -or [IO.Path]::GetFileName($testDatabase) -notmatch "test") { throw "Refusing to remove a non-test database." }
+Remove-Item -LiteralPath $testDatabase
+$testUploads = (Resolve-Path -LiteralPath "data\test_uploads\vibly-test-day7").Path
+$testUploadRoot = (Resolve-Path -LiteralPath "data\test_uploads").Path
+if (-not $testUploads.StartsWith($testUploadRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Refusing to remove a path outside test uploads." }
+Remove-Item -LiteralPath $testUploads -Recurse
+```
 
 ## Verify
 
@@ -131,17 +217,19 @@ npm run build
 git diff --check
 ```
 
-Backend tests apply migrations to isolated temporary SQLite databases and store test uploads in temporary directories. The Starlette TestClient/httpx deprecation warning is known; tests still pass. Browser automation is unavailable in the local environment, so Day 5 feed/composer behavior has not been browser-verified.
-
-Latest Day 5 verification is recorded in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Browser layout and interaction checks remain unverified because no browser tool/package is available in the local environment.
+Latest automated and manual verification status, migration state, and remaining browser QA are recorded in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Do not treat untested workflows as verified.
 
 ## Project areas
 
 - `backend/auth/` — auth routes, request schemas, JWT/password/CSRF helpers
 - `backend/profiles/` — authenticated profile API and private image validation/storage
-- `backend/posts/` — private image-post APIs and paginated current-user feed
+- `backend/posts/` - private image-post APIs and authorized paginated feed
+- `backend/social/` and `backend/access.py` - follow graph, private/public access rules, controlled local search, and shared access checks
+- `backend/notifications/` - persistent activity events, visibility filtering, and unread/read APIs
+- `backend/scripts/seed_test_accounts.py` - explicit isolated development seed utility
 - `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
-- `src/` — React application, auth pages/client, and centralized fictional preview content
+- `src/` - React application, auth pages/client, social search and relationship UI, and fictional preview
+- `data/demo_accounts.json` - shared fictional preview and seed fixture data, not default database data
 - `public/images/` — original local SVG illustrations
 - `tests/` — temporary-database backend tests
 - `data/` — ignored local database and datasets
