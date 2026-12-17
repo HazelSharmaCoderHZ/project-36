@@ -6,7 +6,7 @@
 - Provisional product name: **Vibly**, pending commercial name clearance.
 - Tagline: **Share better. Connect smarter.**
 - Instagram-inspired social platform; clean white UI; `#635BDB` accent.
-- Essential product features: image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are the planned AI differentiators.
+- Essential product features: image posts, profiles, likes, comments, follows, and user search. BeforePost provides on-demand VADER sentiment analysis; CommentPilot remains planned.
 - Budget INR 0; 30 days at 90 minutes/day; sole developer; Windows; 16 GB RAM; Intel UHD Graphics 620; CPU-first ML; no paid APIs or Hadoop.
 
 ## Day 1 - Foundation
@@ -214,4 +214,100 @@
 
 - Real TweetEval acquisition, checksum verification of official artifacts, pinned source revision, official-file conversion, expected-count comparison, and real-data report are **pending rights clearance**. Do not mark the official 45,615 / 2,000 / 12,284 split counts as locally verified.
 - The local pipeline currently consumes normalized JSONL, not TweetEval's paired official text/label files. A source adapter/acquirer is intentionally deferred until permissions and immutable source revision are established.
-- No model was trained; no external data was downloaded; no application UI, backend API, private database, or user content was changed. Day 11 has not started.
+- At Day 10 close, no model had been trained and no external data had been downloaded; Day 11 work is recorded separately below.
+
+## Day 11 - EDA and first CPU sentiment baseline (2026-12-17)
+
+### Rights review and acquisition decision
+
+- Reviewed UCI dataset 331, its CC BY 4.0 record and cited provenance, the dataset README, the Kotzias et al. KDD 2015 paper, and current IMDb, Yelp, and Amazon source terms. UCI lists 3,000 English review sentences (1,000 each IMDb/Amazon/Yelp; balanced 500 positive and 500 negative per source), in three tab-separated files with score 0/1.
+- UCI's CC BY 4.0 license allows sharing/adaptation at the compilation layer with attribution and change notices. However, the source text is drawn from separate review corpora. IMDb's current official data policy limits use to personal/non-commercial; Yelp's Dataset Agreement is academic/non-commercial, requires a separate agreement, restricts distribution and governs publication of results; McAuley Lab says it does not own/license Amazon reviews and requests research-only use. The available material does not reconcile those source conditions with UCI's compilation license, especially retention/model training and future product use.
+- **Decision: no UCI archive downloaded; no model trained on UCI.** Academic prototype use is paused pending written clarification across source terms. Commercial/product use is not cleared. Details and required attribution are recorded in `docs/DATASET_REGISTRY.md`.
+
+### Implementation
+
+- Generalized `big_data/dataset_ingestion.py` with optional `source_domain` and manifest-supplied label maps while preserving Day 10's `0/1/2 => negative/neutral/positive` default. Binary `0/1 => negative/positive` mapping is tested without forcing a neutral class. EDA reports include source-domain distribution, domain/label counts, and Spark-derived text-length bins.
+- Added original authored fixtures: 36 synthetic review-like examples, balanced across three fictional source domains and two labels, and six synthetic social-style comments. No external review/social text is included.
+- Added `ml/sentiment_baseline.py`: normalized exact-duplicate detection before splitting; same-label duplicate collapse; conflicting-label group removal; deterministic seed 36; stratification by source domain x label; local Spark EDA; aggregate PNG plots; TF-IDF + Logistic Regression; validation-only parameter selection; one final test evaluation; majority baseline; small synthetic domain-transfer illustration; JSON/Markdown provenance and metrics; local artifact hashes. Artifacts are generated only, never loaded by this code.
+- Authored fixture splits are 24 train / 6 validation / 6 test. The splitter keeps every source-domain/label stratum represented in each split. The model vectorizer and classifier fit on training records only, remain unfitted to validation/test during preprocessing, and the chosen model is not refit on validation.
+- Added the `Day11` option to `big_data/run_spark.ps1`. Reproduction: `big_data\run_spark.ps1 -Task Day11 -OutputPath data\processed\day11-synthetic-run -ModelPath ml\artifacts\day11-synthetic-run`; tests: `big_data\run_spark.ps1 -Task Tests` from the repository root. Verified output: ignored `data/processed/day11-synthetic-run/`; model artifacts and `artifact_metadata.json`: ignored `ml/artifacts/day11-synthetic-run/`.
+
+### Observed synthetic-only results
+
+- The authored fixture has 36 records, 18 negative / 18 positive, with 12 records per source domain. Spark measured normalized text length 46 minimum, 56.75 mean, and 72 maximum characters. No missing/empty rows, invalid labels, duplicates, conflicting-label groups, or cross-split overlaps were observed in this fixture.
+- Generated local plots: `label_distribution.png`, `source_distribution.png`, and `text_length_distribution.png`. JSON and Markdown reports are under ignored `data/processed/day11-synthetic-run/`.
+- Synthetic engineering test split (6 rows): TF-IDF/Logistic Regression accuracy 0.666667, macro precision 0.666667, macro recall 0.666667, macro-F1 0.666667, negative F1 0.666667, positive F1 0.666667, confusion matrix `[[2, 1], [1, 2]]`. Training-majority baseline: accuracy 0.5, macro-F1 0.333333, confusion matrix `[[3, 0], [3, 0]]`.
+- Six authored social-style fixture comments: illustrative accuracy 0.833333 and macro-F1 0.828571. This tiny labeled synthetic set does not establish real-world social-media accuracy.
+- Validation-only search selected C=0.5, unigram TF-IDF, min_df=1; all five candidates tied at macro-F1 0.142857 on the six-example synthetic validation split. Runtime versions saved in ignored artifact metadata: Python 3.11.9, scikit-learn 1.6.1, NumPy 2.2.6, joblib 1.6.0.
+- These scores are only synthetic pipeline checks. **They are not UCI results, benchmark performance, or model quality evidence.** No real-data metrics exist.
+
+### Verification and limitations
+
+- `big_data\run_spark.ps1 -Task Day11`: **passed**, exit 0; local Spark EDA, plots and model/artifact generation completed in 32.418 seconds (report's measured run duration). Verified Python 3.11.9, PySpark 4.3.0, JDK 21.0.13.1.
+- `big_data\run_spark.ps1 -Task Tests`: **11 tests passed** in 47.745 seconds (3 baseline tests and 7 Spark tests, including Day 10 regression and binary source-domain mapping). Windows still warns about missing winutils/native Hadoop and prints `ERROR: Access denied` after successful test exit.
+- The six-row domain-transfer set and 36-row review-like corpus are intentionally too small for meaningful generalization. The split's per-stratum validation and test counts are one each, so the validation score is extremely noisy. The baseline exists to exercise leakage-safe code only.
+- Existing `.venv-ml` was reused; no dependencies were installed. The application database, backend, frontend/UI and user data were not accessed or modified. No external dataset was downloaded; no emotion task or product integration was started.
+- Remaining blocker: obtain written source-text rights clarification before UCI acquisition or training. Then implement the official-file adapter/checksum record, use the official source domains, rerun duplicate/conflict audits and stratification, and report real held-out results. Commercial use needs separate explicit clearance.
+
+## Day 12 - Rule-based sentiment and Spark scale experiment (2026-12-17)
+
+### VADER package and rights
+
+- Reviewed the official cjhutto/vaderSentiment project, its Python package and package contents. Pinned and installed `vaderSentiment==3.3.2` in the existing `.venv-ml` only. It identifies MIT licensing and bundles the sentiment lexicon and emoji lexicon. No optional research datasets or social-media corpus were downloaded. Upstream package attribution and the paper citation are recorded in `docs/DATASET_REGISTRY.md`.
+- Python 3.11.9 package installation, analyzer construction, and both lexicons were verified (7,506 sentiment entries, 3,570 emoji entries). `pip check` reports no broken requirements. PyPI distributes a universal wheel; actual Python 3.11 execution is the compatibility check, rather than relying on the package's older classifier metadata.
+- Cited Hutto & Gilbert (2014), ICWSM, DOI 10.1609/icwsm.v8i1.14550. VADER is described as lexicon/rule based, not trained ML. Compound scores in [-1,1] are not probabilities/confidence. Threshold mapping is positive at >=0.05, negative at <=-0.05, otherwise neutral. Case, negation, punctuation and emoji are preserved; invalid/private text is never logged.
+
+### Implementation
+
+- Added `ml/sentiment_service.py`, a standalone, lazy VADER wrapper that imports no Spark runtime. It provides single/batch analysis, bounded text (5,000 characters) and batch (1,000) inputs, safe input errors, component/compound scores, labels, engine version and attribution.
+- Added a 36-row original, human-labeled three-class evaluation fixture with 12 rows per class. Its checksum and frozen-before-evaluation label policy are recorded in `docs/day12_vader_evaluation_manifest.json`; its labels are independent of VADER output. Error reporting contains IDs/categories, not comment text.
+- The authored fixture produced VADER accuracy **0.888889**, macro-F1 **0.891775**. Per-class precision/recall/F1: negative 1.000000 / 0.833333 / 0.909091; neutral 1.000000 / 0.833333 / 0.909091; positive 0.750000 / 1.000000 / 0.857143. Confusion matrix order negative/neutral/positive: `[[10,0,2],[0,10,2],[0,0,12]]`. Observed errors were two sarcasm examples, one mixed sentiment and one ambiguous example. These are small single-author synthetic fixture results, not evidence of real-world accuracy.
+- Preserved Day 11 TF-IDF/Logistic Regression. Added/reused a helper that trains each candidate on the Day 11 training split and chooses settings on its validation split only; it does not load or trust serialized model files. Comparison uses only the 24 positive/negative Day 12 records. Neutral ground-truth records are excluded, not recoded. VADER neutral predictions are represented as abstentions (counted incorrect for accuracy and as misses for the true class's recall). This run had no abstentions. On those same rows VADER reached accuracy 0.916667 / macro-F1 0.916084; experimental binary ML reached 0.625 / 0.607986. These synthetic comparisons have no generalization claim.
+- Added deterministic incremental workload generation for 1k, 10k, 100k, and 1m synthetic records with unique IDs and `is_synthetic=true`; writer streams JSONL rather than building the workload in memory. Added Spark cleaning, bounded worker-batch VADER analysis, aggregation, count/ID integrity checks, partition reporting and throughput measurements. Only 1k and 10k were launched by default.
+- Added `Day12` to `big_data/run_spark.ps1`. Before Spark starts, the existing launcher reports the actual JDK 21 and `.venv-ml` Python worker. No backend, UI, public endpoint, application database, private user text or external AI service was used. No changes began the BeforePost/CommentPilot integration.
+
+### Observed benchmark and verification
+
+- Runtime: Python **3.11.9**, PySpark **4.3.0**, Eclipse Temurin JDK **21.0.13.1**, Spark master `local[2]`, 2 data partitions, 2 shuffle partitions, 128 records per worker batch.
+- 1,000 synthetic records: **8.117464 seconds**, **123.191 records/s**; VADER grouped counts neutral 265 / positive 402 / negative 333; 1,000 outputs and unique IDs verified.
+- 10,000 synthetic records: **3.997145 seconds**, **2,501.786 records/s**; VADER grouped counts neutral 2,512 / positive 4,155 / negative 3,333; 10,000 outputs and unique IDs verified. The single reused JVM warms between runs; timings are not a scaling/capacity comparison. 100,000 and 1,000,000 workloads were not executed.
+- The full Data Quality/benchmark report is generated as ignored `data/reports/day12_spark_benchmark.json`; evaluation JSON/Markdown is generated under ignored `data/reports/day12/`; workloads are ignored under `data/raw/day12/`.
+- `big_data/run_spark.ps1 -Task Day12` completed both Spark jobs and verified worker/runtime versions. Windows logged missing `winutils.exe`/native Hadoop warnings and `ERROR: Access denied` at shutdown after the jobs completed. JSONL local processing succeeded; Hadoop/Parquet limitations remain unresolved and were not addressed.
+- Focused sentiment/workload plus baseline tests: **12 passed**. Full `.venv-ml` Spark/NLP suite at Day 12 close (`big_data\run_spark.ps1 -Task Tests`): **20 passed** in 44.873 seconds; Day 13 verification below records the current 21-test result. VADER evaluation report generation: **passed**. `.venv-ml` `pip check`: **passed**. Backend suite (`.venv\Scripts\python.exe -m pytest tests`): **94 passed**, with one existing Starlette/httpx deprecation warning. Frontend production build: **passed** (Vite 7.3.8, 2,249 modules).
+
+### Day 12 handoff note
+
+- At Day 12 close, BeforePost and CommentPilot had no UI/API integration. Day 13 subsequently integrated the on-demand local VADER preview into the authenticated composer. CommentPilot remains planned; any future comment analysis must be limited to authorized comments, user intent, and bounded local batches.
+- VADER's social-media orientation does not make it contextually reliable for sarcasm, mixed/ambiguous opinions, domain shifts, or non-English text. The fixture is tiny, synthetic and single-author. The Day 11 model is trained only on its authored synthetic binary fixture; neither source has real-world evaluation evidence.
+- External TweetEval and UCI acquisition remain blocked by unresolved source-text terms. VADER software licensing does not clear any dataset. No private Vibly data may be used for training/evaluation.
+
+
+### Final Day 12 repository checks
+
+- `git diff --check`: **passed**. Ignore checks confirm `.venv-ml`, generated raw JSONL, processed/report outputs, SQLite databases, uploaded images, credentials, model artifacts, `node_modules`, and `dist` are excluded. No such local/generated artifacts are included in the source changes. The authored evaluation and Day 11 synthetic source fixtures are Git-visible only through narrow `.gitignore` exceptions.
+- Running bare `.venv\Scripts\python.exe -m pytest` at repository root attempts to collect `tests_ml/` with the backend-only environment and fails collection because scikit-learn/joblib are intentionally absent there. Use the documented separated commands: `pytest tests` for backend and `big_data\run_spark.ps1 -Task Tests` for ML/Spark. At Day 12 close, the ML/Spark suite had completed 20 tests successfully; Day 13 added its own service hardening test, and the combined current suite result is recorded in the Day 13 verification section.
+
+
+## Day 13 - BeforePost Phase A: on-demand caption sentiment preview (2026-12-17)
+
+### Implementation
+
+- Added pinned `vaderSentiment==3.3.2` to `backend/requirements.txt`; installed it only in the existing project `.venv`. Backend `pip check` passed and reports VADER 3.3.2. The separate ML environment remains intact; no PySpark or scikit-learn dependency was added to the backend requirements.
+- Hardened `ml.sentiment_service.SentimentService` with lock-protected lazy analyzer construction. The API imports the service without importing/starting Spark, then reuses a thread-safe singleton.
+- Added `POST /api/beforepost/analyze`. It requires an authenticated session and the existing trusted-origin double-submit CSRF check. Its strict JSON request accepts only a non-empty caption up to 2,200 characters and rejects malformed types, extra fields, overlength, unsupported control characters, and whitespace-only input. The response is a minimal no-store schema containing sentiment label, compound score, positive/neutral/negative components, explanation, VADER ID/version. Error responses do not echo the caption.
+- Added a synchronized sliding-window limit of 20 calls per authenticated account per minute per process. This is intended for the current single-developer local setup; multi-worker deployment needs a shared limiter.
+- The endpoint only analyzes the supplied caption in local Python. It does not save or log text, associate results with records, create posts/comments/notifications, or call a third-party service. No schema/migration, UI route, post access rule, or profile/follow privacy rule changed.
+- Replaced the composer?s BeforePost placeholder with an Analyze Caption panel, accessible result labels and numeric score components, automated-analysis/reader-reaction clarification, loading/error states, and transparent local writing heuristics. Caption edits and close/unmount invalidate pending requests and immediately clear stale results. Publishing remains independent. UI request-sequence tests use Node's built-in test runner; no test dependency was added.
+
+### Verification
+
+- Backend tests: **109 passed**, **1 existing Starlette/httpx deprecation warning** (47.53 seconds in the finalization rerun). Added endpoint coverage for positive/neutral/negative analysis, auth, CSRF, invalid/oversized/malformed requests without text echo, per-account rate limiting, private-by-default account use, and no post/comment/notification/analysis-result persistence. A separate test publishes a post without using BeforePost.
+- ML/NLP unit tests: **14 passed**, including analyzer score behavior, invalid/batch input, thread-safe lazy initialization, and import without VADER/Spark eager loading. Full Spark/NLP launcher suite: **21 passed** (53.456 seconds on the finalization rerun); existing Windows warning for missing `winutils.exe`/native Hadoop and shutdown `ERROR: Access denied` remains after successful exit.
+- Frontend request-sequence tests: **2 passed** (`npm run test:ui`). Frontend production build: **passed**, Vite 7.3.8, 2,250 modules transformed. `.venv` and `.venv-ml` `pip check`: **passed**.
+- Earlier user-confirmed manual work: all eight Day 6 checks passed, and the user confirmed the app rendered and the Day 7 social workflows they exercised worked after the runtime fix. This does not imply every social workflow or viewport was tested. Day 13 browser visual/manual composer checks were not performed because browser tooling was unavailable; follow README instructions at 1440px and 375px, including editing during analysis and publishing without analysis.
+- Final `git diff --check`: **passed**. Ignore/hygiene checks confirm local environments, credentials, databases, uploaded files, generated data/reports, model artifacts, node_modules and dist remain excluded. No application database was modified; local generated outputs remain ignored.
+
+### Limitations
+
+- The limiter is process-local and in-memory; it resets on restart. Captions travel only to the configured Vibly API over the existing first-party session/CSRF flow; deployment must keep that API trusted and use HTTPS in production. No external provider is called.
+- VADER is lexicon/rule based, English-oriented, may misread sarcasm, context, mixed sentiment, or domain-specific use, and provides no calibrated confidence. The response explicitly avoids those claims. There is no sentiment persistence or training. CommentPilot and any wider AI integration remain unimplemented.

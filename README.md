@@ -1,10 +1,10 @@
-# Vibly — Project 36
+﻿# Vibly — Project 36
 
 **Share better. Connect smarter.**
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are planned AI differentiators. The authenticated frontend has real private image posts, likes, comments, profiles, follow requests, accepted-follow access, and opt-in local account search alongside a separate fictional preview mode. The backend provides session authentication and SQLite persistence. Search is restricted to local development, includes explicitly opted-in accounts (and explicitly seeded local fixtures), and is disabled in production. Public profiles, unrestricted discovery, messaging, AI inference, and password recovery are not implemented.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. The authenticated frontend and FastAPI backend support image posts, profiles, likes, comments, private follow requests, approved follower access, settings, notifications, and gated local account search alongside a separate fictional preview mode. Accounts are private by default; locally public accounts remain behind authenticated, development-only access controls. BeforePost provides a private, on-demand VADER caption preview in the composer. CommentPilot remains planned. The experimental supervised TF-IDF/Logistic Regression baseline was trained only on authored synthetic data and is research-only. Unrestricted public discovery, messaging, and password recovery are not implemented.
 
 ## Constraints
 
@@ -132,7 +132,7 @@ Engagement endpoints (all are session-authenticated and scoped to posts visible 
 - `PATCH /api/posts/comments/{comment_id}` - edit only your own comment
 - `DELETE /api/posts/comments/{comment_id}` - delete your own comment or a comment on your own post
 
-Comment responses include a stable comment ID, safe author fields, body, and created/updated timestamps; email, password data, and tokens are never included. Comment text is rendered as plain text by React, not interpreted as markup. CommentPilot can later retrieve an authorized post's comments through the paginated GET endpoint and use their stable IDs/timestamps to associate future analysis results. No sentiment analysis endpoint or external AI service is used in this phase.
+Comment responses include a stable comment ID, safe author fields, body, and created/updated timestamps; email, password data, and tokens are never included. Comment text is rendered as plain text by React, not interpreted as markup. CommentPilot can later retrieve an authorized post's comments through the paginated GET endpoint and use their stable IDs/timestamps to associate future analysis results. This was the Day 6 status; BeforePost caption analysis is documented separately in Day 13 below.
 
 Sessions expire after 30 minutes and there is no refresh token. Logout removes the browser cookie; as JWTs are stateless, a separately copied token cannot be revoked and remains usable only until its expiry. Login rate limits are process-local and reset when the API restarts. Use a shared rate-limit store and token revocation if deployment later needs multi-worker enforcement or immediate revocation.
 
@@ -212,10 +212,12 @@ Remove-Item -LiteralPath $testUploads -Recurse
 ## Verify
 
 ```powershell
-python -m pytest
+.\.venv\Scripts\python.exe -m pytest tests
 npm run build
 git diff --check
 ```
+
+The application test command targets `tests/` so it uses only the backend `.venv`. NLP/Spark tests use the separate `.venv-ml`: `big_data/run_spark.ps1 -Task Tests`.
 
 Latest automated and manual verification status, migration state, and remaining browser QA are recorded in [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md). Do not treat untested workflows as verified.
 
@@ -266,7 +268,7 @@ $env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
 .\.venv-ml\Scripts\python.exe -m pip install --no-cache-dir --no-build-isolation -r requirements-ml.txt
 ```
 
-Pinned packages: setuptools 65.5.0 and wheel 0.45.1 (PySpark's source-build helpers), PySpark 4.3.0, NumPy 2.2.6, pandas 2.2.3, scikit-learn 1.6.1, and matplotlib 3.10.0. The Spark and pipeline tasks need PySpark; the CPU-focused analysis packages are reserved for later ML phases. No model is trained here. PyPI publishes PySpark 4.3.0 as a 455.9 MB source archive; its wheel build can take several minutes on a CPU-first Windows machine. `--no-cache-dir` avoids a user-profile pip-cache permission issue observed on the inspected machine, and `--no-build-isolation` uses the pinned build helpers above.
+Pinned packages: setuptools 65.5.0 and wheel 0.45.1 (PySpark's source-build helpers), PySpark 4.3.0, NumPy 2.2.6, pandas 2.2.3, scikit-learn 1.6.1, and matplotlib 3.10.0. At Day 9, Spark and pipeline tasks used PySpark; the CPU-focused analysis packages were reserved for later ML phases. Model training was added during Day 11 using only authored synthetic fixtures. PyPI publishes PySpark 4.3.0 as a 455.9 MB source archive; its wheel build can take several minutes on a CPU-first Windows machine. `--no-cache-dir` avoids a user-profile pip-cache permission issue observed on the inspected machine, and `--no-build-isolation` uses the pinned build helpers above.
 
 ### Day 9 smoke test and synthetic pipeline
 
@@ -278,7 +280,7 @@ From the repository root, use the reusable PowerShell launcher. It derives the M
 .\big_data\run_spark.ps1 -Task Pipeline -OutputPath data\processed\synthetic_comments_run
 ```
 
-Available tasks are `Smoke`, `Tests`, and `Pipeline`; Day 10 adds a local-only `Ingest` task. The smoke test reports the live JVM version and executes an RDD task that verifies the actual Spark worker executable, Python version, and PySpark version. Spark runs only `local[2]`, starts with a 2 GiB driver-memory setting and two shuffle partitions, disables the Spark UI, binds the driver to loopback, and stores scratch/warehouse data under ignored `data/processed/.spark-tmp/`. The `Pipeline` task reads only the original fictional fixture at `data/samples/synthetic_comments.jsonl`, validates its schema and labels, drops exact duplicates, excludes null/empty text, collapses whitespace while retaining `original_text`, and writes partitioned JSONL plus aggregate-only JSON under `data/processed/`. The supplied labels are demonstration ground truth, never model predictions. This pipeline does not connect to SQLite or use private Vibly data. Partition writing uses local Spark Python workers because Hadoop's default Windows file output path requires `winutils.exe`; this local-only writer is not intended for a remote cluster. Output folders must be empty; choose a fresh output path for subsequent runs.
+Available tasks are `Smoke`, `Tests`, `Pipeline`, local-only `Ingest`, synthetic Day 11 `Day11`, and synthetic Day 12 `Day12` benchmark. The smoke test reports the live JVM version and executes an RDD task that verifies the actual Spark worker executable, Python version, and PySpark version. Spark runs only `local[2]`, starts with a 2 GiB driver-memory setting and two shuffle partitions, disables the Spark UI, binds the driver to loopback, and stores scratch/warehouse data under ignored `data/processed/.spark-tmp/`. The `Pipeline` task reads only the original fictional fixture at `data/samples/synthetic_comments.jsonl`, validates its schema and labels, drops exact duplicates, excludes null/empty text, collapses whitespace while retaining `original_text`, and writes partitioned JSONL plus aggregate-only JSON under `data/processed/`. The supplied labels are demonstration ground truth, never model predictions. This pipeline does not connect to SQLite or use private Vibly data. Partition writing uses local Spark Python workers because Hadoop's default Windows file output path requires `winutils.exe`; this local-only writer is not intended for a remote cluster. Output folders must be empty; choose a fresh output path for subsequent runs.
 
 The fixture is original synthetic text created for Project 36 and contains no real identities; it was not copied from an external dataset and uses no external image/text assets or runtime service. Its reuse follows whatever license is ultimately selected for this repository. Raw public datasets are not downloaded by this phase.
 
@@ -288,7 +290,7 @@ JDK 21.0.13.1 verification now passes: the smoke test reports the Spark JVM's ac
 
 TweetEval sentiment acquisition is currently **blocked pending written rights clarification**. Cardiff NLP/Hugging Face report CC BY 3.0 for the sentiment subset but also defer to the original SemEval and Twitter/X terms; SemEval requires ongoing terms compliance and deletion of Tweets that are no longer public. Current X policy has researcher-specific access and approval conditions. The available sources do not establish that this standalone academic prototype may acquire and process the archived text for later sentiment modeling. We did not download it and no downloader is provided. See [the registry's Day 10 clearance review](docs/DATASET_REGISTRY.md#day-10---tweeteval-sentiment-permissions-review-2026-12-17).
 
-The source-agnostic Spark ingestion accepts one local UTF-8 JSONL file with the explicit `source_ordinal` (long), `split` (string), `text` (nullable string), and `source_label` (string) schema. It maps `0/1/2` to negative/neutral/positive, assigns a stable split/ordinal ID, retains original text, normalizes Unicode whitespace only, preserves negation, punctuation and emojis, and flags missing/empty/invalid records. It measures exact duplicates, normalized-text overlap across splits, counts and text lengths without collecting text rows to the driver. All rows stay in their original split, including flagged rows. No fitting or test-split tuning occurs. Each run writes separate local JSONL split folders and aggregate `quality_report.json` / `quality_report.md`; generated input/output under `data/raw/` and `data/processed/` is ignored by Git. The included fixture is synthetic: its labels are neither model predictions nor real benchmark ground truth, and both reports state this. The local partition writer is single-machine only because of the existing Windows Hadoop limitation.
+At Day 10, the source-agnostic Spark ingestion accepted one local UTF-8 JSONL file with the explicit `source_ordinal` (long), `split` (string), `text` (nullable string), and `source_label` (string) schema. It maps `0/1/2` to negative/neutral/positive, assigns a stable split/ordinal ID, retains original text, normalizes Unicode whitespace only, preserves negation, punctuation and emojis, and flags missing/empty/invalid records. It measures exact duplicates, normalized-text overlap across splits, counts and text lengths without collecting text rows to the driver. All rows stay in their original split, including flagged rows. No fitting or test-split tuning occurs. Each run writes separate local JSONL split folders and aggregate `quality_report.json` / `quality_report.md`; generated input/output under `data/raw/` and `data/processed/` is ignored by Git. The included fixture is synthetic: its labels are neither model predictions nor real benchmark ground truth, and both reports state this. The local partition writer is single-machine only because of the existing Windows Hadoop limitation.
 
 Example for an **already authorized and converted** local dataset (the paths below are placeholders; this does not download TweetEval):
 
@@ -309,3 +311,59 @@ To reproduce the currently permitted synthetic-only ingestion end to end:
 ```
 
 The manifest records dataset name, source URL/citation, immutable revision, expected counts and source artifact checksums. The report computes SHA-256 over the exact local JSONL input bytes and records supplied source checksums without claiming to validate the original download. For current TweetEval, a paired-file-to-JSONL adapter, official artifact checksums, observed counts and original-download integrity verification remain blocked until clearance. Run all Spark regression tests with `.\big_data\run_spark.ps1 -Task Tests`; they use authored small records only. Do not put raw posts in console logs or Git.
+
+## Day 11 - Binary sentiment baseline and EDA
+
+UCI Sentiment Labelled Sentences (dataset 331) is listed by UCI as CC BY 4.0, but its source sentences are traced to IMDb, Amazon, and Yelp corpora with additional source-specific terms. These do not establish one clear grant for this mixed-source download and model training. **No UCI data was downloaded or used.** Academic usage requires written clarification; commercial/product use is also uncleared. See the Day 11 rights review in docs/DATASET_REGISTRY.md.
+
+The reusable baseline module uses binary negative/positive labels, duplicate/conflict auditing before splitting, deterministic seed 36, stratification by source domain and label, TF-IDF, and Logistic Regression. Every candidate vectorizer/classifier is fit on training records only; validation macro-F1 selects settings; the test set is evaluated once afterward. It reports a training-set majority baseline and evaluates six separately authored synthetic social-style comments for illustration. It never loads serialized model files; local joblib artifacts are generated under ignored ml/artifacts/ with hash/provenance metadata. Do not load externally supplied joblib/pickle files.
+
+Run the reproducible synthetic-only Spark EDA, plots, baseline smoke experiment, and regression tests:
+
+```powershell
+.\big_data\run_spark.ps1 -Task Day11 `
+  -OutputPath data\processed\day11-synthetic-run `
+  -ModelPath ml\artifacts\day11-synthetic-run
+.\big_data\run_spark.ps1 -Task Tests
+```
+
+Outputs are ignored under the paths passed to OutputPath and ModelPath (defaults: data/processed/day11-synthetic/ and ml/artifacts/day11-synthetic/). EDA includes label/source counts, length statistics, missing and duplicate checks, split integrity, and local PNG plots. The authored fixture contains 36 examples (18 per label; 12 per source domain); deterministic split sizes are 24 train / 6 validation / 6 test. On this tiny synthetic-only test split, the baseline produced accuracy 0.667, macro-F1 0.667, macro precision/recall 0.667, per-class F1 0.667 / 0.667, and confusion matrix [[2,1],[1,2]]. The majority baseline produced accuracy 0.500 and macro-F1 0.333. The six synthetic social-style examples scored accuracy 0.833. These are engineering smoke outputs only, not benchmark performance or real-world social-media accuracy. No UCI evaluation metrics exist for Vibly.
+
+At the Day 11 implementation point, the Spark ingester retained Day 10's default three-class mapping and added an explicit binary label map plus optional source_domain metadata. Day 10 fixture coverage remains in place. The Day 11 phase did not read or change the UI, application API, or SQLite data.
+
+## Day 12 - VADER sentiment and synthetic Spark benchmark
+
+The local sentiment engine is a lightweight VADER lexicon-and-rule-based service. It is independent from Spark and is imported by FastAPI without starting a JVM. `ml.sentiment_service.analyze_text(text)` and `analyze_batch(texts)` return a positive/neutral/negative label, compound score, positive/neutral/negative component scores, engine version, and attribution. Scores are not probabilities or confidence. The service rejects empty/non-string text, limits input to 5,000 characters and batches to 1,000 items, and does not log submitted text. It preserves negation, case, punctuation, and emoji. The experimental Day 11 TF-IDF/Logistic Regression model remains a separate research artifact and is not the product default.
+
+VADER is pinned at `vaderSentiment==3.3.2` only in `.venv-ml`. The upstream project/package uses MIT terms and bundles its sentiment and emoji lexicons. Cite Hutto & Gilbert (2014), *VADER: A Parsimonious Rule-based Model for Sentiment Analysis of Social Media Text*, ICWSM, DOI [10.1609/icwsm.v8i1.14550](https://doi.org/10.1609/icwsm.v8i1.14550), retain upstream MIT notices, and acknowledge package author C.J. Hutto and contributors George Berry, Ewan Klein, and Pierpaolo Pantone. No optional upstream research corpora were downloaded. See [the dataset registry](docs/DATASET_REGISTRY.md#day-12---vader-engine-and-authored-evaluation-2026-12-17) for the rights and provenance record.
+
+The separately authored Day 12 fixture contains 36 frozen labels (12 per class). Its metrics are synthetic illustration only. On it, VADER scored accuracy 0.888889 and macro-F1 0.891775; per-class F1 was negative 0.909091, neutral 0.909091, positive 0.857143. The confusion matrix, in negative/neutral/positive order, is `[[10,0,2],[0,10,2],[0,0,12]]`. Sarcasm, mixed sentiment, and ambiguous wording account for the observed mistakes. The same fixture's 24 binary rows produced VADER accuracy 0.916667 / macro-F1 0.916084 and the experimental binary ML model accuracy 0.625 / macro-F1 0.607986. VADER neutral predictions are an abstention on this subset (none occurred in this run); neutral ground-truth rows are excluded. These small authored results do not estimate real-world performance.
+
+Run evaluation and tests:
+
+```powershell
+.\.venv-ml\Scripts\python.exe -m ml.vader_evaluation
+.\.venv-ml\Scripts\python.exe -m unittest discover -s tests_ml -v
+.\.venv-ml\Scripts\python.exe -m pip check
+```
+
+The deterministic evaluation writes ignored JSON/Markdown under `data/reports/day12/`. The Spark load experiment writes incrementally generated JSONL to ignored `data/raw/day12/`, uses `local[2]`, two data partitions, two shuffle partitions, and bounded per-worker batches; its aggregate report is `data/reports/day12_spark_benchmark.json`.
+
+```powershell
+.\big_data\run_spark.ps1 -Task Day12
+```
+
+Observed on Python 3.11.9 / PySpark 4.3.0 / Eclipse Temurin JDK 21.0.13.1: 1,000 rows processed in 8.117464 seconds (123.191 records/s); 10,000 rows in 3.997145 seconds (2,501.786 records/s). Counts and unique identifiers matched for both. The warm Spark process/JIT means these timings are not comparable capacity estimates. 100,000 and 1,000,000 rows were not run. Windows still reports missing `winutils.exe` and native Hadoop library warnings plus an `ERROR: Access denied` during Spark shutdown despite successful job completion; the verified benchmark uses local JSONL and does not fix that limitation.
+
+At the end of Day 12, neither UI nor API integration had begun. Day 13 now connects the standalone VADER service to an explicitly requested draft preview; CommentPilot remains unimplemented. No real account text is used in the research evaluation, and no external AI service is called.
+
+
+## Day 13 - BeforePost caption preview
+
+The post composer includes a private, on-demand sentiment preview. `POST /api/beforepost/analyze` accepts JSON `{ "caption": "..." }`, requires the signed-in session cookie and trusted-origin `X-CSRF-Token`, and accepts 1 to 2,200 characters. Empty/whitespace text, non-string values, extra fields, unsupported control characters and overlong captions are rejected. The response contains `label` (`positive`, `neutral`, `negative`), compound score, three VADER score components, a neutral explanation, engine ID, and engine version. It is marked `Cache-Control: private, no-store`.
+
+The route invokes the local VADER library within the FastAPI process; it starts no Spark JVM, calls no outside model/API, and writes no caption, post, comment, notification or analysis result to the database. Authenticated requests are limited to 20 per account per minute in each API process; the in-memory limiter resets on restart. Production deployments with multiple workers would need a shared limiter. VADER scores are not probabilities/confidence, and do not predict reader reaction. The composer never rewrites text. Its optional writing checks are simple local heuristics; normal publishing works without analysis.
+
+VADER is pinned as `vaderSentiment==3.3.2` in `backend/requirements.txt` and `requirements-ml.txt`. Install the backend package with the normal `python -m pip install -r backend\requirements.txt` setup command; do not install PySpark or the rest of the ML stack into the backend environment. The analyzer initializes lazily and thread-safely. No migration was added.
+
+To verify the UI manually, start the API and Vite using the Run locally instructions, sign in, and open **Create**. At 1440px and 375px, check that the panel fits and remains keyboard reachable. Analyze a positive, neutral, and negative draft; verify the result is labelled automated sentiment analysis, score components and engine version appear, and no reader reaction is promised. Edit one character and confirm the old result clears immediately; submit an analysis then edit/close quickly and confirm the previous response does not return. Select an image and publish without pressing Analyze to confirm the composer still publishes normally. Stop the API while logged in and verify analysis shows an error without clearing or rewriting the caption. Day 13 browser-based visual and manual composer verification has not been performed in this environment and remains pending. Earlier user-confirmed Day 6 checks and exercised Day 7 social workflows are recorded separately in PROJECT_PROGRESS.md. The latest finalization run passed 109 backend tests (one existing Starlette/httpx deprecation warning), 21 ML/Spark tests, 2 frontend request-sequence tests, both environments' `pip check`, and the Vite production build. `git diff --check` also passed. The Day 13 panel was not browser-tested.

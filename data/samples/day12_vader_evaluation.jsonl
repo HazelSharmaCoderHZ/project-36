@@ -1,0 +1,36 @@
+{"id":"v001","text":"I love this little camera; the photos are crisp and bright.","label":"positive","category":"clear_positive"}
+{"id":"v002","text":"Really pleased with the quick, friendly support.","label":"positive","category":"clear_positive"}
+{"id":"v003","text":"This is fantastic!!! 😍","label":"positive","category":"emoji_punctuation"}
+{"id":"v004","text":"Not bad at all—actually, it is pretty good.","label":"positive","category":"negation"}
+{"id":"v005","text":"The cafe served delicious breakfast and the staff were lovely 😊","label":"positive","category":"emoji_punctuation"}
+{"id":"v006","text":"Works like a charm, would happily buy it again.","label":"positive","category":"informal_clear_positive"}
+{"id":"v007","text":"omg this update is awesome lol","label":"positive","category":"informal"}
+{"id":"v008","text":"I expected less, but the ending was delightful.","label":"positive","category":"contrast"}
+{"id":"v009","text":"The design is clean and surprisingly useful.","label":"positive","category":"clear_positive"}
+{"id":"v010","text":"Good battery life and easy setup.","label":"positive","category":"clear_positive"}
+{"id":"v011","text":"Fine, I guess I like this more than I expected.","label":"positive","category":"ambiguous"}
+{"id":"v012","text":"I do not dislike it; there are a few nice touches.","label":"positive","category":"negation_ambiguous"}
+{"id":"v013","text":"I hate how slow this app is.","label":"negative","category":"clear_negative"}
+{"id":"v014","text":"The charger stopped working and the cable feels flimsy.","label":"negative","category":"clear_negative"}
+{"id":"v015","text":"Awful service, cold food, and a long wait.","label":"negative","category":"clear_negative"}
+{"id":"v016","text":"Not good, not worth the money.","label":"negative","category":"negation"}
+{"id":"v017","text":"Ugh, what a mess!!! 😡","label":"negative","category":"emoji_punctuation"}
+{"id":"v018","text":"Great, another update broke everything. 🙄","label":"negative","category":"sarcasm"}
+{"id":"v019","text":"This is a total pain lol.","label":"negative","category":"informal"}
+{"id":"v020","text":"I would not recommend it; the quality is poor.","label":"negative","category":"negation"}
+{"id":"v021","text":"The movie was boring and the ending was disappointing.","label":"negative","category":"clear_negative"}
+{"id":"v022","text":"It works, but setup is annoying and support was rude.","label":"negative","category":"mixed_sentiment"}
+{"id":"v023","text":"So happy I wasted money on this ... 🙄","label":"negative","category":"sarcasm"}
+{"id":"v024","text":"It is not really good.","label":"negative","category":"negation"}
+{"id":"v025","text":"The package contains two cables.","label":"neutral","category":"factual_neutral"}
+{"id":"v026","text":"The app updated on Tuesday.","label":"neutral","category":"factual_neutral"}
+{"id":"v027","text":"It has a blue cover and a six-inch display.","label":"neutral","category":"factual_neutral"}
+{"id":"v028","text":"I used the service once this morning.","label":"neutral","category":"factual_neutral"}
+{"id":"v029","text":"The battery lasted eight hours in my test.","label":"neutral","category":"factual_neutral"}
+{"id":"v030","text":"The store is on Main Street.","label":"neutral","category":"factual_neutral"}
+{"id":"v031","text":"The movie runs for 104 minutes.","label":"neutral","category":"factual_neutral"}
+{"id":"v032","text":"My order arrived on 12 May.","label":"neutral","category":"factual_neutral"}
+{"id":"v033","text":"It comes in red, blue, and black.","label":"neutral","category":"factual_neutral"}
+{"id":"v034","text":"The table has four legs.","label":"neutral","category":"factual_neutral"}
+{"id":"v035","text":"The product is okay, I guess.","label":"neutral","category":"ambiguous"}
+{"id":"v036","text":"The room is small, but the view is nice.","label":"neutral","category":"mixed_sentiment"}

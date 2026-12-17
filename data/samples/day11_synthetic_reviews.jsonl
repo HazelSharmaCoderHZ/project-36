@@ -1,0 +1,36 @@
+{"id":"imdb-pos-01","source_domain":"imdb","text":"The story kept me interested from the opening scene to the final moment.","label":"positive"}
+{"id":"imdb-pos-02","source_domain":"imdb","text":"A warm performance made this small film memorable.","label":"positive"}
+{"id":"imdb-pos-03","source_domain":"imdb","text":"The soundtrack and camera work fit the mood beautifully.","label":"positive"}
+{"id":"imdb-pos-04","source_domain":"imdb","text":"I enjoyed the clever dialogue and thoughtful ending.","label":"positive"}
+{"id":"imdb-pos-05","source_domain":"imdb","text":"The cast gave convincing performances throughout.","label":"positive"}
+{"id":"imdb-pos-06","source_domain":"imdb","text":"  A charming film that was worth watching twice.  ","label":"positive"}
+{"id":"imdb-neg-01","source_domain":"imdb","text":"The plot dragged and never gave the characters a reason to care.","label":"negative"}
+{"id":"imdb-neg-02","source_domain":"imdb","text":"The acting felt stiff and the dialogue sounded forced.","label":"negative"}
+{"id":"imdb-neg-03","source_domain":"imdb","text":"This film was dull, confusing, and much too long.","label":"negative"}
+{"id":"imdb-neg-04","source_domain":"imdb","text":"The ending was rushed and left every story thread unfinished.","label":"negative"}
+{"id":"imdb-neg-05","source_domain":"imdb","text":"Poor editing made the action difficult to follow.","label":"negative"}
+{"id":"imdb-neg-06","source_domain":"imdb","text":"I regretted spending my evening on this forgettable movie.","label":"negative"}
+{"id":"amazon-pos-01","source_domain":"amazon","text":"This compact charger works reliably and feels well made.","label":"positive"}
+{"id":"amazon-pos-02","source_domain":"amazon","text":"The notebook paper is smooth and the binding stays flat.","label":"positive"}
+{"id":"amazon-pos-03","source_domain":"amazon","text":"Setup was simple and the headphones sound clear.","label":"positive"}
+{"id":"amazon-pos-04","source_domain":"amazon","text":"The replacement cable fits perfectly and arrived in good condition.","label":"positive"}
+{"id":"amazon-pos-05","source_domain":"amazon","text":"A sturdy case that protects the tablet without adding much weight.","label":"positive"}
+{"id":"amazon-pos-06","source_domain":"amazon","text":"The kitchen scale is accurate and easy to clean.","label":"positive"}
+{"id":"amazon-neg-01","source_domain":"amazon","text":"The charger stopped working after only a few days.","label":"negative"}
+{"id":"amazon-neg-02","source_domain":"amazon","text":"Cheap plastic and loose buttons make this remote frustrating.","label":"negative"}
+{"id":"amazon-neg-03","source_domain":"amazon","text":"The headphones arrived damaged and sound distorted.","label":"negative"}
+{"id":"amazon-neg-04","source_domain":"amazon","text":"This bottle leaks in my bag and the lid is hard to close.","label":"negative"}
+{"id":"amazon-neg-05","source_domain":"amazon","text":"The screen protector bubbles and does not cover the edges.","label":"negative"}
+{"id":"amazon-neg-06","source_domain":"amazon","text":"The battery drains quickly and the instructions are unclear.","label":"negative"}
+{"id":"yelp-pos-01","source_domain":"yelp","text":"The server was attentive and our lunch arrived quickly.","label":"positive"}
+{"id":"yelp-pos-02","source_domain":"yelp","text":"Fresh ingredients and generous portions made dinner enjoyable.","label":"positive"}
+{"id":"yelp-pos-03","source_domain":"yelp","text":"The patio was clean and the staff welcomed our group.","label":"positive"}
+{"id":"yelp-pos-04","source_domain":"yelp","text":"I loved the flavorful soup and friendly service.","label":"positive"}
+{"id":"yelp-pos-05","source_domain":"yelp","text":"Our table was ready on time and the meal was excellent.","label":"positive"}
+{"id":"yelp-pos-06","source_domain":"yelp","text":"A cozy cafe with attentive staff and delicious pastries.","label":"positive"}
+{"id":"yelp-neg-01","source_domain":"yelp","text":"We waited an hour and the food was cold when it arrived.","label":"negative"}
+{"id":"yelp-neg-02","source_domain":"yelp","text":"The dining room was noisy and our table had not been cleaned.","label":"negative"}
+{"id":"yelp-neg-03","source_domain":"yelp","text":"Overpriced meals and inattentive service made dinner disappointing.","label":"negative"}
+{"id":"yelp-neg-04","source_domain":"yelp","text":"My order was wrong and nobody came back to check on us.","label":"negative"}
+{"id":"yelp-neg-05","source_domain":"yelp","text":"The cafe ran out of everything we wanted and the coffee was bitter.","label":"negative"}
+{"id":"yelp-neg-06","source_domain":"yelp","text":"A long wait, cramped seats, and bland food made this visit unpleasant.","label":"negative"}

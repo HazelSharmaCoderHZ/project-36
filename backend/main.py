@@ -13,6 +13,7 @@ from backend.posts.routes import router as posts_router
 from backend.social.routes import router as social_router
 from backend.settings.routes import router as settings_router
 from backend.notifications.routes import router as notifications_router
+from backend.beforepost.routes import router as beforepost_router
 
 app = FastAPI(title="Project 36 API", version="0.1.0")
 
@@ -22,6 +23,8 @@ async def disable_auth_response_caching(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/api/auth/"):
         response.headers["Cache-Control"] = "no-store"
+    elif request.url.path.startswith("/api/beforepost/"):
+        response.headers["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -59,6 +62,7 @@ app.include_router(posts_router, prefix="/api/posts", tags=["posts"])
 app.include_router(social_router, prefix="/api/social", tags=["social graph"])
 app.include_router(settings_router, prefix="/api/settings", tags=["settings"])
 app.include_router(notifications_router, prefix="/api/notifications", tags=["notifications"])
+app.include_router(beforepost_router, prefix="/api/beforepost", tags=["BeforePost"])
 
 
 @app.get("/api/health")

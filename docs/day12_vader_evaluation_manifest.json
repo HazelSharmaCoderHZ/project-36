@@ -1,0 +1,20 @@
+{
+  "dataset": "vibly-authored-vader-evaluation-fixture",
+  "revision": "day12-vader-labels-frozen-v1",
+  "source": "Original fictional examples and labels authored for Project 36.",
+  "source_url": null,
+  "records": 36,
+  "labels": {
+    "negative": 12,
+    "neutral": 12,
+    "positive": 12
+  },
+  "label_policy": "Human-authored labels were frozen before running VADER. Labels were not generated or revised from VADER outputs.",
+  "input_file": "data/samples/day12_vader_evaluation.jsonl",
+  "input_sha256": "6f0853ccc55e4d775794ca7b85726d48760668a96defa2e54df0718b74d44e43",
+  "uses_external_corpus": false,
+  "limitations": [
+    "Synthetic, small, English-only set; not a representative sample of Vibly users or social-media content.",
+    "Labels reflect a single author's interpretation; ambiguity and sarcasm are not adjudicated by multiple reviewers."
+  ]
+}

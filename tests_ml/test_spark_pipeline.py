@@ -20,6 +20,7 @@ try:
     )
     from big_data.dataset_ingestion import run_ingestion
     from big_data.dataset_ingestion import validate_jsonl_without_echoing_records
+    from big_data.dataset_ingestion import transform_dataset
 
     HAS_PYSPARK = True
 except ImportError:
@@ -140,7 +141,7 @@ class SparkPipelineTests(unittest.TestCase):
         self.assertEqual(len(stored_rows), 9)
         expected_output_fields = {
             "record_id", "source_ordinal", "split", "original_text", "normalized_text",
-            "source_label", "sentiment_label", "source_name", "source_revision",
+            "source_label", "sentiment_label", "source_name", "source_revision", "source_domain",
         }
         self.assertTrue(all(set(row) == expected_output_fields for row in stored_rows))
         by_id = {row["record_id"]: row for row in stored_rows}
@@ -150,14 +151,36 @@ class SparkPipelineTests(unittest.TestCase):
         self.assertEqual(by_id["test-0000000000"]["normalized_text"], "I do NOT like it 🙃!!!")
         self.assertIsNone(by_id["test-0000000001"]["sentiment_label"])
         self.assertEqual(by_id["validation-0000000000"]["normalized_text"], "No, I can't 😕 wait!")
+        self.assertIsNone(by_id["train-0000000000"]["source_domain"])
         self.assertNotIn("can't 😕", markdown_report)
 
     def test_dataset_ingestion_rejects_schema_mismatch(self) -> None:
-        from big_data.dataset_ingestion import transform_dataset
-
         wrong = self.spark.createDataFrame([("train", "hello", "0")], ["split", "text", "source_label"])
         with self.assertRaisesRegex(ValueError, "Input schema must contain"):
             transform_dataset(wrong, source_name="fixture", source_revision="v1")
+
+    def test_dataset_ingestion_accepts_binary_labels_and_source_domains(self) -> None:
+        from big_data.dataset_ingestion import INPUT_SCHEMA
+
+        source = self.spark.createDataFrame(
+            [(0, "train", "  Works very well 😊  ", "1", "amazon"),
+             (1, "validation", "Did not work", "0", "yelp")],
+            schema=INPUT_SCHEMA,
+        )
+        result = transform_dataset(
+            source,
+            source_name="authored-binary-fixture",
+            source_revision="fixture-v1",
+            label_map={"0": "negative", "1": "positive"},
+        )
+        actual = {
+            (row["source_domain"], row["sentiment_label"])
+            for row in result.select("source_domain", "sentiment_label").collect()
+        }
+        self.assertEqual(actual, {("amazon", "positive"), ("yelp", "negative")})
+        preserved = result.where("source_domain = 'amazon'").first()
+        self.assertEqual(preserved["original_text"], "  Works very well 😊  ")
+        self.assertEqual(preserved["normalized_text"], "Works very well 😊")
 
     def test_malformed_json_error_does_not_echo_source_text(self) -> None:
         raw_marker = "synthetic-sensitive-marker-not-for-logs"

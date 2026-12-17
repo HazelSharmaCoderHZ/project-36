@@ -1,9 +1,12 @@
 param(
-    [ValidateSet("Smoke", "Pipeline", "Ingest", "Tests")]
+    [ValidateSet("Smoke", "Pipeline", "Ingest", "Day11", "Day12", "Tests")]
     [string]$Task = "Smoke",
     [string]$OutputPath,
     [string]$InputPath,
-    [string]$MetadataPath
+    [string]$MetadataPath,
+    [string]$SocialInputPath,
+    [string]$ModelPath,
+    [int]$Seed = 36
 )
 
 $ErrorActionPreference = "Stop"
@@ -87,6 +90,17 @@ try {
                     throw "Ingest requires -InputPath, -MetadataPath, and -OutputPath. It processes local data only and does not download a corpus."
                 }
                 & $mlPython -m big_data.dataset_ingestion --input $InputPath --metadata $MetadataPath --output $OutputPath
+            }
+            "Day11" {
+                $day11Args = @("--seed", "$Seed")
+                if ($InputPath) { $day11Args += @("--input", $InputPath) }
+                if ($SocialInputPath) { $day11Args += @("--social-input", $SocialInputPath) }
+                if ($OutputPath) { $day11Args += @("--output", $OutputPath) }
+                if ($ModelPath) { $day11Args += @("--model-dir", $ModelPath) }
+                & $mlPython -m ml.sentiment_baseline @day11Args
+            }
+            "Day12" {
+                & $mlPython -m big_data.sentiment_spark_benchmark
             }
             "Tests" {
                 & $mlPython -m unittest discover -s tests_ml -v

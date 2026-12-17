@@ -28,6 +28,7 @@ INPUT_SCHEMA = StructType(
         StructField("split", StringType(), nullable=True),
         StructField("text", StringType(), nullable=True),
         StructField("source_label", StringType(), nullable=True),
+        StructField("source_domain", StringType(), nullable=True),
     ]
 )
 OUTPUT_SCHEMA = StructType(
@@ -41,11 +42,13 @@ OUTPUT_SCHEMA = StructType(
         StructField("sentiment_label", StringType(), nullable=True),
         StructField("source_name", StringType(), nullable=False),
         StructField("source_revision", StringType(), nullable=True),
+        StructField("source_domain", StringType(), nullable=True),
     ]
 )
 LABEL_MAP = {"0": "negative", "1": "neutral", "2": "positive"}
 OFFICIAL_SPLITS = ("train", "validation", "test")
 INPUT_KEYS = {"source_ordinal", "split", "text", "source_label"}
+DOMAIN_INPUT_KEYS = INPUT_KEYS | {"source_domain"}
 
 
 def validate_jsonl_without_echoing_records(input_path: str | Path) -> int:
@@ -69,7 +72,7 @@ def validate_jsonl_without_echoing_records(input_path: str | Path) -> int:
                 raise ValueError(
                     f"Invalid UTF-8 JSONL record at line {line_number}; source text omitted from logs."
                 ) from None
-            if not isinstance(record, dict) or set(record) != INPUT_KEYS:
+            if not isinstance(record, dict) or set(record) not in (INPUT_KEYS, DOMAIN_INPUT_KEYS):
                 raise ValueError(
                     f"Unexpected JSONL schema at line {line_number}; source text omitted from logs."
                 )
@@ -84,6 +87,10 @@ def validate_jsonl_without_echoing_records(input_path: str | Path) -> int:
                     raise ValueError(
                         f"Invalid {field} type at line {line_number}; source text omitted from logs."
                     )
+            if "source_domain" in record and record["source_domain"] is not None and not isinstance(record["source_domain"], str):
+                raise ValueError(
+                    f"Invalid source_domain type at line {line_number}; source text omitted from logs."
+                )
             count += 1
     return count
 
@@ -98,10 +105,11 @@ def _validate_schema(source: DataFrame) -> None:
         )
 
 
-def _quality_flags(source: DataFrame) -> DataFrame:
+def _quality_flags(source: DataFrame, label_map: dict[str, str] | None = None) -> DataFrame:
+    label_map = label_map or LABEL_MAP
     normalized = F.trim(F.regexp_replace(F.col("text"), r"(?U)\s+", " "))
     mapped = F.create_map(
-        *[item for pair in LABEL_MAP.items() for item in (F.lit(pair[0]), F.lit(pair[1]))]
+        *[item for pair in label_map.items() for item in (F.lit(str(pair[0])), F.lit(pair[1]))]
     )[F.col("source_label")]
     return (
         source.withColumn("_normalized_text", normalized)
@@ -124,11 +132,12 @@ def _quality_flags(source: DataFrame) -> DataFrame:
 
 
 def transform_dataset(
-    source: DataFrame, *, source_name: str, source_revision: str | None
+    source: DataFrame, *, source_name: str, source_revision: str | None,
+    label_map: dict[str, str] | None = None,
 ) -> DataFrame:
     """Map labels and normalize whitespace without removing, reordering or fitting on rows."""
     _validate_schema(source)
-    flagged = _quality_flags(source)
+    flagged = _quality_flags(source, label_map)
     return flagged.select(
         F.concat_ws(
             "-",
@@ -143,6 +152,7 @@ def transform_dataset(
         F.col("_sentiment_label").alias("sentiment_label"),
         F.lit(source_name).alias("source_name"),
         F.lit(source_revision).cast("string").alias("source_revision"),
+        F.col("source_domain"),
     )
 
 
@@ -158,9 +168,10 @@ def build_quality_report(
     source_metadata: dict[str, Any],
     processing_seconds: float,
     runtime: dict[str, str],
+    label_map: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """Calculate aggregate-only quality metrics; no text is collected to the driver."""
-    flagged = _quality_flags(source)
+    flagged = _quality_flags(source, label_map)
     total = source.count()
     split_rows = {
         row["split"] if row["split"] is not None else "<missing>": int(row["count"])
@@ -202,6 +213,20 @@ def build_quality_report(
         row["split"]: int(row["count"])
         for row in transformed.groupBy("split").count().collect()
     }
+    source_counts = {
+        row["source_domain"] if row["source_domain"] is not None else "<missing>": int(row["count"])
+        for row in source.groupBy("source_domain").count().collect()
+    }
+    domain_label_counts = {
+        f"{row['source_domain'] or '<missing>'}|{row['_sentiment_label'] or '<invalid>'}": int(row["count"])
+        for row in flagged.groupBy("source_domain", "_sentiment_label").count().collect()
+    }
+    length_histogram = {
+        str(row["bucket_start"]): int(row["count"])
+        for row in normalized.select(
+            (F.floor(F.length("_normalized_text") / F.lit(20)) * 20).cast("int").alias("bucket_start")
+        ).groupBy("bucket_start").count().orderBy("bucket_start").collect()
+    }
     expected_counts = source_metadata.get("expected_split_counts")
     official_counts = {split: actual_counts.get(split, 0) for split in OFFICIAL_SPLITS}
 
@@ -212,6 +237,8 @@ def build_quality_report(
         "observed": {
             "total_records": total,
             "records_by_split": split_rows,
+            "records_by_source_domain": source_counts,
+            "labels_by_source_domain": domain_label_counts,
             "sentiment_labels_by_split": {
                 row["split"] if row["split"] is not None else "<missing>": {
                     item["_sentiment_label"] if item["_sentiment_label"] is not None else "<invalid>": int(item["count"])
@@ -237,6 +264,7 @@ def build_quality_report(
                 key: (round(float(value), 3) if key == "mean" and value is not None else value)
                 for key, value in lengths.items()
             },
+            "normalized_text_length_histogram_20_char_bins": length_histogram,
             "processed_records_by_split": actual_counts,
             "official_processed_records_by_split": official_counts,
             "expected_split_counts": expected_counts,
@@ -299,6 +327,9 @@ def _render_markdown(report: dict[str, Any]) -> str:
     lines.extend(["", "## Observed label distributions", ""])
     for split, labels in sorted(observed["sentiment_labels_by_split"].items()):
         lines.append(f"- {split}: " + ", ".join(f"{label}={count}" for label, count in sorted(labels.items())))
+    lines.append("- By source domain: " + ", ".join(
+        f"{domain}={count}" for domain, count in sorted(observed["records_by_source_domain"].items())
+    ))
     lines.extend(
         [
             "",
@@ -358,10 +389,12 @@ def run_ingestion(
         "filename": Path(input_path).name,
         "sha256": input_digest.hexdigest(),
     }
+    label_map = {str(key): str(value) for key, value in source_metadata.get("label_map", LABEL_MAP).items()}
     transformed = transform_dataset(
         source,
         source_name=str(source_metadata.get("dataset", "unspecified")),
         source_revision=source_metadata.get("revision"),
+        label_map=label_map,
     )
     runtime_info = configure_spark_runtime()
     report = build_quality_report(
@@ -376,6 +409,7 @@ def run_ingestion(
             "spark_version": spark.version,
             "master": str(spark.sparkContext.master),
         },
+        label_map=label_map,
     )
     report["input_preflight_rows"] = validated_input_rows
     if report["observed"]["total_records"] != validated_input_rows:

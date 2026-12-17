@@ -55,6 +55,9 @@ dataset/
 *.jsonl
 !data/samples/synthetic_comments.jsonl
 !data/samples/synthetic_sentiment_ingestion.jsonl
+!data/samples/day11_synthetic_reviews.jsonl
+!data/samples/day11_synthetic_social_comments.jsonl
+!data/samples/day12_vader_evaluation.jsonl
 *.csv
 *.parquet
 *.sqlite3
