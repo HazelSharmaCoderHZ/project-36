@@ -1,7 +1,9 @@
 param(
-    [ValidateSet("Smoke", "Pipeline", "Tests")]
+    [ValidateSet("Smoke", "Pipeline", "Ingest", "Tests")]
     [string]$Task = "Smoke",
-    [string]$OutputPath
+    [string]$OutputPath,
+    [string]$InputPath,
+    [string]$MetadataPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -79,6 +81,12 @@ try {
                 } else {
                     & $mlPython -m big_data.synthetic_comment_pipeline
                 }
+            }
+            "Ingest" {
+                if (-not $InputPath -or -not $MetadataPath -or -not $OutputPath) {
+                    throw "Ingest requires -InputPath, -MetadataPath, and -OutputPath. It processes local data only and does not download a corpus."
+                }
+                & $mlPython -m big_data.dataset_ingestion --input $InputPath --metadata $MetadataPath --output $OutputPath
             }
             "Tests" {
                 & $mlPython -m unittest discover -s tests_ml -v

@@ -278,8 +278,34 @@ From the repository root, use the reusable PowerShell launcher. It derives the M
 .\big_data\run_spark.ps1 -Task Pipeline -OutputPath data\processed\synthetic_comments_run
 ```
 
-Available tasks are `Smoke`, `Tests`, and `Pipeline`. The smoke test reports the live JVM version and executes an RDD task that verifies the actual Spark worker executable, Python version, and PySpark version. Spark runs only `local[2]`, starts with a 2 GiB driver-memory setting and two shuffle partitions, disables the Spark UI, binds the driver to loopback, and stores scratch/warehouse data under ignored `data/processed/.spark-tmp/`. The pipeline reads only the original fictional fixture at `data/samples/synthetic_comments.jsonl`, validates its schema and labels, drops exact duplicates, excludes null/empty text, collapses whitespace while retaining `original_text`, and writes partitioned JSONL plus aggregate-only JSON under `data/processed/`. The supplied labels are demonstration ground truth, never model predictions. This pipeline does not connect to SQLite or use private Vibly data. Partition writing uses local Spark Python workers because Hadoop's default Windows file output path requires `winutils.exe`; this local-only writer is not intended for a remote cluster. Output folders must be empty; choose a fresh `-OutputPath` for subsequent runs.
+Available tasks are `Smoke`, `Tests`, and `Pipeline`; Day 10 adds a local-only `Ingest` task. The smoke test reports the live JVM version and executes an RDD task that verifies the actual Spark worker executable, Python version, and PySpark version. Spark runs only `local[2]`, starts with a 2 GiB driver-memory setting and two shuffle partitions, disables the Spark UI, binds the driver to loopback, and stores scratch/warehouse data under ignored `data/processed/.spark-tmp/`. The `Pipeline` task reads only the original fictional fixture at `data/samples/synthetic_comments.jsonl`, validates its schema and labels, drops exact duplicates, excludes null/empty text, collapses whitespace while retaining `original_text`, and writes partitioned JSONL plus aggregate-only JSON under `data/processed/`. The supplied labels are demonstration ground truth, never model predictions. This pipeline does not connect to SQLite or use private Vibly data. Partition writing uses local Spark Python workers because Hadoop's default Windows file output path requires `winutils.exe`; this local-only writer is not intended for a remote cluster. Output folders must be empty; choose a fresh output path for subsequent runs.
 
 The fixture is original synthetic text created for Project 36 and contains no real identities; it was not copied from an external dataset and uses no external image/text assets or runtime service. Its reuse follows whatever license is ultimately selected for this repository. Raw public datasets are not downloaded by this phase.
 
 JDK 21.0.13.1 verification now passes: the smoke test reports the Spark JVM's actual `21.0.13.1` and the actual worker as `.venv-ml\Scripts\python.exe` / Python 3.11.9 / PySpark 4.3.0. Windows still warns that `winutils.exe` and Hadoop's native library are absent and prints `ERROR: Access denied` during shutdown despite a successful exit code. The pipeline avoids the affected Hadoop-backed writer/listing path. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for exact verification results.
+
+## Day 10 - Dataset clearance and local Spark ingestion
+
+TweetEval sentiment acquisition is currently **blocked pending written rights clarification**. Cardiff NLP/Hugging Face report CC BY 3.0 for the sentiment subset but also defer to the original SemEval and Twitter/X terms; SemEval requires ongoing terms compliance and deletion of Tweets that are no longer public. Current X policy has researcher-specific access and approval conditions. The available sources do not establish that this standalone academic prototype may acquire and process the archived text for later sentiment modeling. We did not download it and no downloader is provided. See [the registry's Day 10 clearance review](docs/DATASET_REGISTRY.md#day-10---tweeteval-sentiment-permissions-review-2026-12-17).
+
+The source-agnostic Spark ingestion accepts one local UTF-8 JSONL file with the explicit `source_ordinal` (long), `split` (string), `text` (nullable string), and `source_label` (string) schema. It maps `0/1/2` to negative/neutral/positive, assigns a stable split/ordinal ID, retains original text, normalizes Unicode whitespace only, preserves negation, punctuation and emojis, and flags missing/empty/invalid records. It measures exact duplicates, normalized-text overlap across splits, counts and text lengths without collecting text rows to the driver. All rows stay in their original split, including flagged rows. No fitting or test-split tuning occurs. Each run writes separate local JSONL split folders and aggregate `quality_report.json` / `quality_report.md`; generated input/output under `data/raw/` and `data/processed/` is ignored by Git. The included fixture is synthetic: its labels are neither model predictions nor real benchmark ground truth, and both reports state this. The local partition writer is single-machine only because of the existing Windows Hadoop limitation.
+
+Example for an **already authorized and converted** local dataset (the paths below are placeholders; this does not download TweetEval):
+
+```powershell
+.\big_data\run_spark.ps1 -Task Ingest `
+  -InputPath data\raw\authorized\records.jsonl `
+  -MetadataPath data\raw\authorized\manifest.json `
+  -OutputPath data\processed\authorized_sentiment_run
+```
+
+To reproduce the currently permitted synthetic-only ingestion end to end:
+
+```powershell
+.\big_data\run_spark.ps1 -Task Ingest `
+  -InputPath data\samples\synthetic_sentiment_ingestion.jsonl `
+  -MetadataPath docs\synthetic_ingestion_manifest.json `
+  -OutputPath data\processed\day10_synthetic_ingestion
+```
+
+The manifest records dataset name, source URL/citation, immutable revision, expected counts and source artifact checksums. The report computes SHA-256 over the exact local JSONL input bytes and records supplied source checksums without claiming to validate the original download. For current TweetEval, a paired-file-to-JSONL adapter, official artifact checksums, observed counts and original-download integrity verification remain blocked until clearance. Run all Spark regression tests with `.\big_data\run_spark.ps1 -Task Tests`; they use authored small records only. Do not put raw posts in console logs or Git.

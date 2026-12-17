@@ -54,6 +54,7 @@ datasets/
 dataset/
 *.jsonl
 !data/samples/synthetic_comments.jsonl
+!data/samples/synthetic_sentiment_ingestion.jsonl
 *.csv
 *.parquet
 *.sqlite3

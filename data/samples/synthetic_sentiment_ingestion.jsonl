@@ -1,0 +1,9 @@
+{"source_ordinal":0,"split":"train","text":"No, I can't 😕 wait!","source_label":"0"}
+{"source_ordinal":1,"split":"train","text":"No, I can't 😕 wait!","source_label":"0"}
+{"source_ordinal":2,"split":"train","text":"  Great!!! ✨  ","source_label":"2"}
+{"source_ordinal":3,"split":"train","text":null,"source_label":"1"}
+{"source_ordinal":0,"split":"validation","text":" No, I can't 😕   wait! ","source_label":"0"}
+{"source_ordinal":1,"split":"validation","text":"","source_label":"1"}
+{"source_ordinal":0,"split":"test","text":"I do NOT like it 🙃!!!","source_label":"0"}
+{"source_ordinal":1,"split":"test","text":"Great!!! ✨","source_label":"9"}
+{"source_ordinal":0,"split":"unrecognized","text":"extra split","source_label":"1"}

@@ -1,16 +1,40 @@
 # Vibly dataset registry
 
-**Research verified:** 2026-12-15. No candidate corpus was downloaded or installed as part of this review. Counts and formats below refer to the cited publisher/maintainer version; mirrors can use different packaging. A dataset being downloadable, a repository being Apache-licensed, or a research paper being open access does not by itself grant rights to all underlying user-authored text or authorize commercial use.
+**Research verified:** 2026-12-17. No candidate corpus was downloaded or installed as part of this review. Counts and formats below refer to the cited publisher/maintainer version; mirrors can use different packaging. A dataset being downloadable, a repository being Apache-licensed, or a research paper being open access does not by itself grant rights to all underlying user-authored text or authorize commercial use.
 
 ## Recommendations
 
-- **Primary three-class sentiment benchmark: TweetEval, sentiment task.** It has an explicit negative/neutral/positive label set and fixed train/validation/test splits (45,615 / 2,000 / 12,284). Use its 2,000-example official validation split as the small development set. Treat the sentiment subset's reported CC BY 3.0 and the underlying X/Twitter terms as separate obligations; re-check both before obtaining the data, and do not ship a commercial model until rights review clears it.
+- **Candidate three-class sentiment benchmark: TweetEval, sentiment task (acquisition currently blocked).** It has an explicit negative/neutral/positive label set and fixed train/validation/test splits (45,615 / 2,000 / 12,284). Its 2,000-example validation split would be a small development set if written usage clearance is obtained. The source-specific and current platform terms have not been reconciled for this prototype, so do not download/process it yet.
 - **Large binary comparison only: Sentiment140.** It is valuable for scale and classic social-media text, but its 1.6M training rows are automatically labelled positive/negative; neutral occurs only in the small test set. It is not a three-class training dataset. Its source has no explicit open-data license, so it is not selected as the initial training corpus.
 - **Emotion: GoEmotions.** Appropriate for a separate multi-label emotion task after privacy and source-rights review. Train only from the simplified text/label view and discard IDs and author metadata when not needed.
 - **Toxicity: Civil Comments.** Strongest candidate for a toxicity experiment at this scale: its publisher documents CC0, seven crowd-aggregated labels and roughly 2.0M examples. The full archive is sizable and contains sensitive/harmful text; begin with a controlled, redacted sample only after approving use and safe handling.
 - **Opinion/aspect extraction: MAMS, with SemEval-2014 Task 4 as a historical baseline.** MAMS explicitly includes sentences with multiple aspects and different polarities. SemEval is clearly non-commercial and non-redistributable, so it is for academic evaluation only unless the rightsholder grants broader terms.
 
 These are research recommendations, not legal advice or a commercial-use clearance. Unresolved rights are a stop condition: do not download or train on that candidate until the specific terms and project use are approved.
+
+## Day 10 - TweetEval sentiment permissions review (2026-12-17)
+
+### Finding: not cleared for this prototype
+
+The current public sources do not establish a complete permission path for this project's intended local acquisition, Spark preprocessing, and later sentiment-model research. Accordingly, **no TweetEval data was downloaded, mirrored, or processed**. This is a conservative project decision, not a legal conclusion that the dataset can never be used.
+
+- Cardiff NLP's [TweetEval README](https://github.com/cardiffnlp/tweeteval#license) says the aggregate benchmark is released without restrictions, but individual tasks derive from existing datasets and can carry their own terms; users must follow the original licenses and Twitter rules. It asks users to cite Barbieri et al. (2020) and the sentiment source paper, Rosenthal et al. (2017).
+- The [TweetEval dataset card](https://huggingface.co/datasets/cardiffnlp/tweet_eval) describes each task as separately licensed, says all subsets require compliance with Twitter Terms of Service and Twitter API Terms, marks the collection-level license as unknown, and lists the sentiment task as **CC BY 3.0**. Under the [CC BY 3.0 deed](https://creativecommons.org/licenses/by/3.0/), reuse requires appropriate credit (including supplied creator/title/copyright/license/disclaimer notices), a link to the material and license, and an indication of changes when creating a derivative. That license permits sharing/adaptation, including commercial, at the license level; the deed explicitly warns that it may not grant all rights needed and that privacy/publicity/moral rights may require additional permission. It does not resolve separate platform or source-task conditions.
+- The official [SemEval-2017 Task 4 full-data page](https://alt.qcri.org/semeval2017/task4/index.php?id=download-the-full-training-data-for-semeval-2017-task-4) offers full text without requiring users to fetch it from Twitter, but says recipients remain responsible for Twitter's terms and must delete tweets that are no longer public. It does not explain how a downstream academic prototype should establish deletion status for this historical text corpus.
+- The current [X Developer Policy](https://docs.x.com/developer-terms/policy) says researcher access may be applied for, restricts redistribution of X content, and requires written X approval for specified academic distribution of IDs/content. The [X Developer Agreement](https://docs.x.com/developer-terms/agreement) limits authorized API/content uses, includes restrictions on training foundation/frontier models, and makes access subject to incorporated policy. These pages do not explicitly resolve whether processing the Cardiff/SemEval archived derivative in this standalone project is permitted without X researcher approval. The dataset-card/API language also leaves unclear how those current rules apply to this non-API mirror.
+- Academic citation and public availability are established; a complete permission to acquire and process the underlying text for this academic prototype is **not**. CC BY 3.0's commercial reuse permission is conditional on its attribution requirements and does not override the unresolved platform/source-task terms, so no commercial use is cleared. Do not interpret the CC BY label as blanket permission for model training.
+
+### Permitted project activity pending clarification
+
+The project may cite the papers, document the public source metadata, and develop/test source-agnostic ingestion code with original synthetic fixtures. It must not fetch TweetEval text, commit or locally retain raw Tweets, create processed derivatives, train on TweetEval, or redistribute its text until the project obtains written clarification from the appropriate dataset/task organizers and, if required, X. Do not use scraping, mirrors, or credentials to bypass the restriction. A later approval should be recorded with scope, date, institution/account, permitted processing, retention/deletion duties, output/redistribution limits, and model-training rights before acquisition.
+
+### Suitable alternatives
+
+- **Immediate engineering substitute:** the original Vibly synthetic JSONL fixtures. They are not empirical data and must not be reported as benchmark/model results; they are safe for ingestion, Spark and report tests.
+- **Small licensed sentiment-processing candidate:** [UCI Sentiment Labelled Sentences, DOI 10.24432/C57604](https://archive.ics.uci.edu/dataset/331/sentiment+labelled+sentences). UCI lists 3,000 balanced English review sentences (1,000 each from IMDb, Amazon and Yelp), binary positive/negative labels, and CC BY 4.0 with attribution. It is review-domain data, not social-media data and not three-class. It is a possible ETL/CPU baseline alternative after checking the current archive's attribution and source-text notices; it does not replace TweetEval's social-media benchmark.
+- **Another candidate, not currently cleared:** Stanford SST-2 is binary movie-review sentiment, and its current Hugging Face dataset card lists the license as unknown. Do not select it without separate rights clarification.
+
+**Day 10 decision:** no external acquisition script is provided, and the TweetEval download task is blocked pending written rights clarification. The new Spark pipeline accepts a local, normalized JSONL envelope only; synthetic regression tests verify it without downloading or using outside text. A source-specific adapter for TweetEval's paired text/label files and checksum-verified acquisition can be added after clearance.
 
 ## Dataset records
 
@@ -23,11 +47,11 @@ These are research recommendations, not legal advice or a commercial-use clearan
 - **Format:** one UTF-8 tweet per line and one integer label per line in corresponding `train_text.txt`, `train_labels.txt`, `val_*`, and `test_*` files; label mapping is documented by the benchmark. The upstream repository also has mapping files.
 - **Labels:** `0=negative`, `1=neutral`, `2=positive`.
 - **Intended Vibly feature:** three-class text sentiment baseline and later offline evaluation for BeforePost/CommentPilot research. Do not display predictions as live product analysis in this phase.
-- **Download requirements:** official Cardiff NLP repository is the access route; inspect its license notice and the SemEval/X terms at time of access. The SemEval page provides the full training data without tweet-ID hydration but explicitly requires continued compliance with X terms, including deletion of tweets no longer public.
+- **Download requirements:** Cardiff NLP is the benchmark distribution source, but Vibly acquisition is blocked pending written clarification of applicable task/platform terms. Do not download it through Cardiff, SemEval, a mirror, or another route until clearance is recorded. The SemEval full-text distribution notice requires continued compliance with X terms, including deleting tweets no longer public.
 - **Known biases / limitations:** English and platform-specific; topical and temporal distribution reflects the 2016-2017 collection; sarcasm, slang, shifting meanings and class imbalance remain difficult. Dataset-card fields about collection and annotation are incomplete. Test data is a fixed benchmark and must not be used for tuning.
-- **Academic suitability:** suitable for cited academic benchmarking subject to source terms and data handling.
+- **Academic suitability:** designed for cited academic benchmarking, but **not cleared for this Vibly prototype** until applicable source-task/X terms and retention obligations are resolved in writing.
 - **Commercial suitability:** **not cleared**. CC BY 3.0 is permissive with attribution, but current platform terms, provenance and model-training rights need review before a commercial product use.
-- **Verification date:** 2026-12-15.
+- **Verification date:** 2026-12-17.
 
 ### Sentiment140
 
@@ -122,7 +146,7 @@ These are research recommendations, not legal advice or a commercial-use clearan
 ## Safe data handling and provenance
 
 - Store manually acquired corpora under `data/raw/<dataset>/`; store cleaned/derived features under `data/processed/<dataset>/`; keep only approved synthetic or irreversibly redacted tiny examples in `data/samples/`; keep aggregate-only charts/tables in `data/reports/`.
-- The `.gitignore` excludes all contents of those data directories except `.gitkeep` and the specifically authored `data/samples/synthetic_comments.jsonl` fixture; it also excludes generated model/checkpoint paths and common model binaries. Do not force-add corpora, model weights, personal test data, user-uploaded content, or Vibly comments.
+- The `.gitignore` excludes all contents of those data directories except `.gitkeep` and the specifically authored synthetic fixtures `data/samples/synthetic_comments.jsonl` and `data/samples/synthetic_sentiment_ingestion.jsonl`; it also excludes generated model/checkpoint paths and common model binaries. Do not force-add corpora, model weights, personal test data, user-uploaded content, or Vibly comments.
 - Keep a local-only manifest with source URL, access date, exact license/version, checksum, split counts, transformation code version, and citation. Do not put raw comments, usernames, tweet IDs, or account identifiers in console output, test failures, screenshots, reports, or logs.
 - Remove identity/account metadata when it is not necessary for the experiment. For toxic/emotional corpora, use aggregate statistics and non-content identifiers in logs; do not print or paste harmful text.
 - Only public benchmark data with documented permission can enter offline experiments. Never train/evaluate on private Vibly posts or comments, and do not send dataset or Vibly text to external APIs.
