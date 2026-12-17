@@ -1,0 +1,128 @@
+# Vibly dataset registry
+
+**Research verified:** 2026-12-15. No candidate corpus was downloaded or installed as part of this review. Counts and formats below refer to the cited publisher/maintainer version; mirrors can use different packaging. A dataset being downloadable, a repository being Apache-licensed, or a research paper being open access does not by itself grant rights to all underlying user-authored text or authorize commercial use.
+
+## Recommendations
+
+- **Primary three-class sentiment benchmark: TweetEval, sentiment task.** It has an explicit negative/neutral/positive label set and fixed train/validation/test splits (45,615 / 2,000 / 12,284). Use its 2,000-example official validation split as the small development set. Treat the sentiment subset's reported CC BY 3.0 and the underlying X/Twitter terms as separate obligations; re-check both before obtaining the data, and do not ship a commercial model until rights review clears it.
+- **Large binary comparison only: Sentiment140.** It is valuable for scale and classic social-media text, but its 1.6M training rows are automatically labelled positive/negative; neutral occurs only in the small test set. It is not a three-class training dataset. Its source has no explicit open-data license, so it is not selected as the initial training corpus.
+- **Emotion: GoEmotions.** Appropriate for a separate multi-label emotion task after privacy and source-rights review. Train only from the simplified text/label view and discard IDs and author metadata when not needed.
+- **Toxicity: Civil Comments.** Strongest candidate for a toxicity experiment at this scale: its publisher documents CC0, seven crowd-aggregated labels and roughly 2.0M examples. The full archive is sizable and contains sensitive/harmful text; begin with a controlled, redacted sample only after approving use and safe handling.
+- **Opinion/aspect extraction: MAMS, with SemEval-2014 Task 4 as a historical baseline.** MAMS explicitly includes sentences with multiple aspects and different polarities. SemEval is clearly non-commercial and non-redistributable, so it is for academic evaluation only unless the rightsholder grants broader terms.
+
+These are research recommendations, not legal advice or a commercial-use clearance. Unresolved rights are a stop condition: do not download or train on that candidate until the specific terms and project use are approved.
+
+## Dataset records
+
+### TweetEval - sentiment
+
+- **Official source:** [Cardiff NLP TweetEval repository](https://github.com/cardiffnlp/tweeteval); [TweetEval dataset card and subset license metadata](https://huggingface.co/datasets/cardiffnlp/tweet_eval); [official text/label format](https://github.com/cardiffnlp/tweeteval/blob/main/datasets/README.txt); underlying [SemEval-2017 Task 4 data page](https://alt.qcri.org/semeval2017/task4/?id=download-the-full-training-data-for-semeval-2017-task-4).
+- **Citation:** Barbieri, Camacho-Collados, Espinosa-Anke & Neves (2020), [“TweetEval: Unified Benchmark and Comparative Evaluation for Tweet Classification”](https://aclanthology.org/2020.findings-emnlp.148/). Also cite Rosenthal, Farra & Nakov (2017), [“SemEval-2017 Task 4: Sentiment Analysis in Twitter”](https://aclanthology.org/S17-2088/).
+- **License / restrictions:** TweetEval says licenses apply per source task and all data use is subject to X/Twitter terms. The Cardiff NLP dataset card identifies the sentiment subset as **CC BY 3.0**; the SemEval task page separately says users receiving its full data must maintain Twitter's terms and delete tweets that are no longer public. Attribute both papers and the source. Dataset-level CC BY is not blanket permission to ignore platform/content rights.
+- **Number of records:** 45,615 train + 2,000 validation + 12,284 test = **59,899** for sentiment.
+- **Format:** one UTF-8 tweet per line and one integer label per line in corresponding `train_text.txt`, `train_labels.txt`, `val_*`, and `test_*` files; label mapping is documented by the benchmark. The upstream repository also has mapping files.
+- **Labels:** `0=negative`, `1=neutral`, `2=positive`.
+- **Intended Vibly feature:** three-class text sentiment baseline and later offline evaluation for BeforePost/CommentPilot research. Do not display predictions as live product analysis in this phase.
+- **Download requirements:** official Cardiff NLP repository is the access route; inspect its license notice and the SemEval/X terms at time of access. The SemEval page provides the full training data without tweet-ID hydration but explicitly requires continued compliance with X terms, including deletion of tweets no longer public.
+- **Known biases / limitations:** English and platform-specific; topical and temporal distribution reflects the 2016-2017 collection; sarcasm, slang, shifting meanings and class imbalance remain difficult. Dataset-card fields about collection and annotation are incomplete. Test data is a fixed benchmark and must not be used for tuning.
+- **Academic suitability:** suitable for cited academic benchmarking subject to source terms and data handling.
+- **Commercial suitability:** **not cleared**. CC BY 3.0 is permissive with attribution, but current platform terms, provenance and model-training rights need review before a commercial product use.
+- **Verification date:** 2026-12-15.
+
+### Sentiment140
+
+- **Official source:** [Sentiment140 / Stanford project page](https://help.sentiment140.com/for-students/); legacy [Stanford archive](https://cs.stanford.edu/people/alecmgo/trainingandtestdata.zip); [TensorFlow Datasets catalog](https://www.tensorflow.org/datasets/catalog/sentiment140) used to cross-check fields and counts. The legacy project page currently redirects and may require Google sign-in; availability is not assumed from mirrors.
+- **Citation:** Go, Bhayani & Huang (2009), [“Twitter Sentiment Classification using Distant Supervision”](https://cs.stanford.edu/people/alecmgo/papers/TwitterDistantSupervision09.pdf).
+- **License / restrictions:** no explicit open-source/open-data license is attached to the corpus in the current dataset card; the authors made it freely available for research. Follow the applicable X/Twitter developer/content policy. “Free for research” is not commercial-use permission.
+- **Number of records:** **1,600,000 train** and **498 test**. The classic six-column archive is about 77.6 MiB compressed / about 305 MiB in the TFDS representation; mirrors and conversions report different byte counts.
+- **Format:** CSV without a header in the original archive: polarity, tweet ID, date, query, username, text. TFDS presents corresponding named fields.
+- **Labels:** train polarity `0=negative`, `4=positive`; the small test includes manually annotated neutral `2`. Training has no neutral examples.
+- **Intended Vibly feature:** separate large-scale binary benchmark / ETL scalability exercise only, if terms are approved. Not the three-class sentiment training source.
+- **Download requirements:** legacy Stanford ZIP or a documented TFDS route; do not use a third-party repackaging to bypass source terms. Review handling of tweet IDs/usernames and current platform terms first.
+- **Known biases / limitations:** emoticon-derived noisy labels, query/topic selection bias, English-only, 2009-era text, user identifiers in raw columns, and a 498-row test set. It does not supply neutral training examples.
+- **Academic suitability:** historically used in research; use only with citation and applicable platform/source terms.
+- **Commercial suitability:** **not cleared** because there is no explicit corpus license.
+- **Verification date:** 2026-12-15.
+
+### GoEmotions
+
+- **Official source:** [Google Research GoEmotions repository](https://github.com/google-research/google-research/tree/master/goemotions); [dataset card / Apache license declaration](https://huggingface.co/datasets/google-research-datasets/go_emotions); [Google Research paper](https://aclanthology.org/2020.acl-main.372/).
+- **Citation:** Demszky et al. (2020), “GoEmotions: A Dataset of Fine-Grained Emotions,” ACL 2020.
+- **License / restrictions:** the repository and dataset card declare **Apache License 2.0** for the released corpus/compilation. The examples are Reddit user comments; the project should not assume that the compilation license resolves all rights in user-authored comments or Reddit's terms. Cite the paper and preserve the license/notice. Commercial use of the underlying text is **not cleared by this registry**.
+- **Number of records:** **58,009 unique comments** with multiple rater annotations. The author-provided agreement-filtered split contains 43,410 train + 5,426 validation + 5,427 test = **54,263** examples.
+- **Format:** three CSV files for raw annotations, with one row per rater/comment, comment ID, Reddit author/subreddit/link/parent/time metadata, and binary emotion columns; a simplified split is also supplied. Review the README/data directory before choosing the subset.
+- **Labels:** 27 non-exclusive emotion categories plus Neutral; multi-label, not a three-class sentiment corpus.
+- **Intended Vibly feature:** offline emotion classification research, separate from sentiment and toxicity outputs.
+- **Download requirements:** small CSVs are linked from the official repository and hosted by Google Research. Before access, confirm source terms. Prefer the simplified split; remove username, comment IDs, subreddit, timestamps and other unneeded metadata before storage. Keep text out of logs.
+- **Known biases / limitations:** Reddit and subreddit selection bias; English only; comments are short; annotation was by English-speaking crowdworkers in India; class frequencies are highly uneven; the authors flag potentially problematic content and annotation bias. The dataset can contain profanity or other harmful content.
+- **Academic suitability:** suitable for cited academic experiments with privacy-aware handling and acknowledgment of its declared license and data provenance.
+- **Commercial suitability:** **conditional / not cleared** for user-authored Reddit text; obtain rights/platform review before product training even though the repository declares Apache 2.0.
+- **Verification date:** 2026-12-15.
+
+### Civil Comments / Jigsaw Unintended Bias in Toxicity Classification
+
+- **Official source:** [TensorFlow Datasets Civil Comments catalog](https://www.tensorflow.org/datasets/catalog/civil_comments) and its [Jigsaw Kaggle data page](https://www.kaggle.com/c/jigsaw-unintended-bias-in-toxicity-classification/data); original paper: [Borkan et al. (2019)](https://arxiv.org/abs/1903.04561).
+- **Citation:** Borkan, Dixon, Sorensen, Thain & Vasserman (2019), “Nuanced Metrics for Measuring Unintended Bias with Real Data for Text Classification,” Companion Proceedings of The Web Conference 2019.
+- **License / restrictions:** TFDS states the dataset and underlying Civil Comments text are **CC0**. The underlying source includes public comments from third-party news sites; CC0 does not erase privacy, personality, platform, or other third-party rights. Cite the original authors and review source policies before product use.
+- **Number of records:** TFDS default config: 1,804,874 train + 97,320 validation + 97,320 test = **1,999,514**. TFDS reports about 427 MiB download and 1.54 GiB expanded dataset.
+- **Format:** original Kaggle challenge files are CSV; TFDS exposes split records with text, metadata, parent text where available and floating-point label fractions.
+- **Labels:** seven crowd-aggregated scores in [0,1]: toxicity, severe toxicity, obscene, threat, insult, identity attack, sexual explicit. They are annotator proportions, not universally calibrated probabilities. Identity-mention annotations are available only on a smaller subset.
+- **Intended Vibly feature:** offline toxicity-signal research and fairness/error analysis. Not automatic moderation or an account penalty system.
+- **Download requirements:** Kaggle competition access/terms or TFDS download route. A complete download needs hundreds of MiB plus more than a GiB extracted; use a documented, approved sample for development. Treat raw text as sensitive and suppress it in logs/reports.
+- **Known biases / limitations:** annotator disagreement and thresholds; demographic identity mentions can correlate spuriously with toxicity labels; the source is English news-site comments from 2015-2017, not Vibly comments; comments may contain hateful, abusive or sexual content. Parent-text split leakage is documented for context features. Do not use protected-identity labels as a substitute for auditing.
+- **Academic suitability:** suitable for research under CC0 with citation, careful content handling and bias evaluation.
+- **Commercial suitability:** CC0 is commercially permissive at the dataset-license level, but this is **not a blanket clearance** for residual privacy/personality, source-site terms, or harmful-content handling. Review before product use.
+- **Verification date:** 2026-12-15.
+
+### TweetEval toxicity subsets (HateEval and OffensEval)
+
+- **Official source:** [TweetEval repository and license notice](https://github.com/cardiffnlp/tweeteval), with underlying [SemEval-2019 Task 5](https://competitions.codalab.org/competitions/19935) and [SemEval-2019 Task 6](https://alt.qcri.org/semeval2019/task6/) task sources.
+- **Citation:** cite TweetEval (Barbieri et al., 2020) and the original task paper for each subset.
+- **License / restrictions:** HateEval is marked “permission required” by the TweetEval dataset card; the Offensive subset's license is undefined there. X/Twitter terms also apply. Do not download/use until the relevant permission is obtained and documented.
+- **Number of records:** HateEval 9,000 train / 1,000 validation / 2,970 test (**12,970**); OffensEval 11,916 / 1,324 / 860 (**14,100**).
+- **Format:** newline-separated text and integer labels in TweetEval task format.
+- **Labels:** binary non-hate/hate and non-offensive/offensive, respectively.
+- **Intended Vibly feature:** possible toxicity/offensive-language benchmark comparison, not moderation ground truth.
+- **Download requirements:** repository access does not remove the source-task permission requirement; obtain permission first.
+- **Known biases / limitations:** English Twitter data, narrow binary definitions, task and annotation bias, and platform/time drift.
+- **Academic suitability:** only after following the task-specific permission and citation conditions.
+- **Commercial suitability:** not cleared; do not use for product training without written permission and terms review.
+- **Verification date:** 2026-12-15.
+
+### SemEval-2014 Task 4 ABSA (Restaurants and Laptops)
+
+- **Official source:** [SemEval-2014 Task 4 data and tools](https://alt.qcri.org/semeval2014/task4/index.php?id=data-and-tools); downloads are linked through META-SHARE. [Task paper](https://aclanthology.org/S14-2004/).
+- **Citation:** Pontiki et al. (2014), “SemEval-2014 Task 4: Aspect Based Sentiment Analysis,” SemEval 2014, pp. 27-35.
+- **License / restrictions:** the task paper identifies the XML data as **non-commercial, no redistribution** through META-SHARE and says the data were collected under fair use and source-provider terms. The official task page links source terms. Academic use must follow those terms; commercial use is not permitted by the identified terms absent separate permission.
+- **Number of records:** restaurant: 3,041 train + 800 test = 3,841 sentences; laptop: 3,045 + 800 = 3,845; **7,686 sentences total**. Aspect annotations are more numerous than sentences.
+- **Format:** XML sentence records with aspect-term spans/offsets and polarity; aspect-category annotations are provided for supported subtasks.
+- **Labels:** positive, negative, neutral, conflict. Restaurant categories include food, price, service, ambience and miscellaneous.
+- **Intended Vibly feature:** academic aspect/opinion target extraction and per-aspect polarity baseline; useful as a small controlled evaluation set, not as social-network text.
+- **Download requirements:** obtain via the official SemEval page/META-SHARE and accept the displayed data license. Do not redistribute the XML or place raw files in Git.
+- **Known biases / limitations:** small, English, review-domain-specific, old, and not social-media text; aspect terms/categories are domain-specific. Conflict can represent mixed polarity and should not be silently folded into a three-class task.
+- **Academic suitability:** yes for non-commercial research under the dataset license and proper citation.
+- **Commercial suitability:** no under the identified non-commercial license unless the rights holder grants other terms.
+- **Verification date:** 2026-12-15.
+
+### MAMS (Multi-Aspect Multi-Sentiment)
+
+- **Official source:** [SIAT NLP MAMS repository](https://github.com/siat-nlp/MAMS-for-ABSA) and [EMNLP-IJCNLP paper](https://aclanthology.org/D19-1654/).
+- **Citation:** Jiang et al. (2019), “A Challenge Dataset and Effective Models for Aspect-Based Sentiment Analysis,” EMNLP-IJCNLP 2019.
+- **License / restrictions:** the public repository declares **Apache License 2.0**. Confirm the license covers the specific XML data files and the underlying review text before use; repository software license alone may not resolve source-review rights. Treat commercial use as **unresolved pending rights review**.
+- **Number of records:** ATSA: 11,186 train + 1,332 validation + 1,336 test = **13,854 aspect annotations**. ACSA: 7,090 + 888 + 901 = **8,879 category annotations**. These are annotation counts; sentences may yield multiple aspect records. The paper selects examples with multiple aspects and differing polarities.
+- **Format:** XML `train.xml`, `val.xml`, `test.xml` for each ATSA/ACSA task, hosted in the repository's `data/MAMS-*/raw/` folders.
+- **Labels:** positive, negative, neutral, conflict; ATSA includes aspect term and offsets, ACSA uses aspect categories. MAMS is designed to challenge models with multiple aspects and different polarities in a sentence.
+- **Intended Vibly feature:** aspect/opinion mining experiments and multi-aspect robustness evaluation.
+- **Download requirements:** repository clone/archive provides the files. Check the repository and source-review terms at time of acquisition; do not include its XML in this repository.
+- **Known biases / limitations:** small English restaurant-review domain, not social media; task-specific review vocabulary; multiple aspect annotations per sentence mean row-level random splits can leak the same sentence across partitions. Split/group by sentence ID.
+- **Academic suitability:** suitable for cited academic research subject to source review terms.
+- **Commercial suitability:** **not cleared** until rights in the review text and dataset scope of Apache 2.0 are confirmed.
+- **Verification date:** 2026-12-15.
+
+## Safe data handling and provenance
+
+- Store manually acquired corpora under `data/raw/<dataset>/`; store cleaned/derived features under `data/processed/<dataset>/`; keep only approved synthetic or irreversibly redacted tiny examples in `data/samples/`; keep aggregate-only charts/tables in `data/reports/`.
+- The `.gitignore` excludes all contents of those data directories except `.gitkeep` and the specifically authored `data/samples/synthetic_comments.jsonl` fixture; it also excludes generated model/checkpoint paths and common model binaries. Do not force-add corpora, model weights, personal test data, user-uploaded content, or Vibly comments.
+- Keep a local-only manifest with source URL, access date, exact license/version, checksum, split counts, transformation code version, and citation. Do not put raw comments, usernames, tweet IDs, or account identifiers in console output, test failures, screenshots, reports, or logs.
+- Remove identity/account metadata when it is not necessary for the experiment. For toxic/emotional corpora, use aggregate statistics and non-content identifiers in logs; do not print or paste harmful text.
+- Only public benchmark data with documented permission can enter offline experiments. Never train/evaluate on private Vibly posts or comments, and do not send dataset or Vibly text to external APIs.

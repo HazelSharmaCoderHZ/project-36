@@ -6,6 +6,7 @@ coverage/
 
 # Python environments, bytecode, and test caches
 .venv/
+.venv-ml/
 venv/
 env/
 ENV/
@@ -37,9 +38,22 @@ credentials/
 data/*
 !data/.gitkeep
 !data/demo_accounts.json
+!data/raw/
+data/raw/**
+!data/raw/.gitkeep
+!data/processed/
+data/processed/**
+!data/processed/.gitkeep
+!data/samples/
+data/samples/**
+!data/samples/.gitkeep
+!data/reports/
+data/reports/**
+!data/reports/.gitkeep
 datasets/
 dataset/
 *.jsonl
+!data/samples/synthetic_comments.jsonl
 *.csv
 *.parquet
 *.sqlite3
@@ -54,6 +68,16 @@ data/test_uploads/
 *.pt
 *.pth
 *.onnx
+*.safetensors
+*.h5
+
+# Generated research artifacts; keep source code under ml/ and big_data/ trackable
+ml/models/
+ml/artifacts/
+big_data/checkpoints/
+big_data/models/
+federated_learning/checkpoints/
+federated_learning/models/
 
 # Generated Python distributions and frontend bundles
 build/

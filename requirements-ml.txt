@@ -1,0 +1,11 @@
+# Pinned Python 3.11 environment for local, CPU-first NLP and Spark work.
+# Install this file only into .venv-ml, never into the FastAPI environment.
+# PySpark 4.3.0 is published as a large source archive; these build helpers are
+# pinned because the Windows install uses --no-build-isolation.
+setuptools==65.5.0
+wheel==0.45.1
+pyspark==4.3.0
+numpy==2.2.6
+pandas==2.2.3
+scikit-learn==1.6.1
+matplotlib==3.10.0

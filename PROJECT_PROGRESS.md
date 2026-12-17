@@ -7,7 +7,7 @@
 - Tagline: **Share better. Connect smarter.**
 - Instagram-inspired social platform; clean white UI; `#635BDB` accent.
 - Essential product features: image posts, profiles, likes, comments, follows, and user search. BeforePost and CommentPilot are the planned AI differentiators.
-- Budget ?0; 30 days at 90 minutes/day; sole developer; Windows; 16 GB RAM; Intel UHD Graphics 620; CPU-first ML; no paid APIs or Hadoop.
+- Budget INR 0; 30 days at 90 minutes/day; sole developer; Windows; 16 GB RAM; Intel UHD Graphics 620; CPU-first ML; no paid APIs or Hadoop.
 
 ## Day 1 - Foundation
 
@@ -69,7 +69,7 @@
 - [x] Added Settings controls for profile editing, private/public visibility, comments, blocked-account unblocking, follow-request navigation, and logout. Block management was removed from Search.
 - [x] Desktop sidebar uses viewport height, a constrained scrolling navigation region, compact spacing, and pinned Settings/logout controls. Mobile keeps Notifications in bottom navigation and Settings in the header.
 - [x] The user confirmed that Vibly renders and the manually exercised social workflows work correctly after the Day 7 Phase C runtime fix.
-- [ ] Exact responsive viewport checks at 1366?768, 1440?900, 1920?1080, 768px, and 375px have not been individually confirmed.
+- [ ] Exact responsive viewport checks at 1366x768, 1440x900, 1920x1080, 768px, and 375px have not been individually confirmed.
 
 ## Verification results
 
@@ -104,3 +104,79 @@
 - Continue planned BeforePost/CommentPilot research and local CPU-first sentiment/opinion model work in a later phase.
 - Broader accessibility/security review and production deployment architecture remain future work.
 - Clear the Vibly commercial name before public/commercial use.
+
+## Day 8 - Dataset research and environment readiness (2026-12-15)
+
+- [x] Created [docs/DATASET_REGISTRY.md](docs/DATASET_REGISTRY.md) with source links, citations, sizes, formats, labels, access requirements, limitations and separate academic/commercial-use assessments for Sentiment140, TweetEval sentiment and toxicity tasks, GoEmotions, Civil Comments, SemEval-2014 ABSA and MAMS.
+- [x] Recommended TweetEval sentiment as the primary three-class benchmark (45,615 train / 2,000 validation / 12,284 test) and its 2,000-row official validation split as the smaller development set. Sentiment140 remains a separate binary-scale candidate: its 1.6M training examples contain only negative and positive labels; its 498-row test includes neutral. It is not treated as three-class training data.
+- [x] Licensing remains a gate before acquisition: Sentiment140 has no explicit open-data license; TweetEval's task-specific terms and X/Twitter rules apply; GoEmotions and MAMS require underlying user-text rights review despite repository Apache-2.0 declarations; SemEval-2014 ABSA is non-commercial/no-redistribution; Civil Comments is documented as CC0 with residual privacy/source-rights review. No unresolved corpus was downloaded.
+- [x] Prepared `data/raw/`, `data/processed/`, `data/samples/`, `data/reports/`, `big_data/`, `ml/`, and `federated_learning/` with `.gitkeep` markers. The tracked `data/demo_accounts.json` remains explicitly exempt from `data/*` ignore rules.
+- [x] Expanded `.gitignore` for research-data directory contents, generated model/checkpoint locations, common model binary formats and a future `.venv-ml/` environment. No corpus, model, or new dependency was downloaded or installed.
+- [x] Added a separate, not-yet-installed `requirements-ml.txt` with PySpark 4.3.0 and CPU-friendly pandas, NumPy, scikit-learn and matplotlib constraints; the existing FastAPI requirements and environment remain separate.
+- [x] Environment inspection: `python` and the project `.venv` report Python 3.11.9. `py -0p` reports no launcher-registered interpreter despite `python` resolving successfully. `java` and `javac` are 24.0.2 from `C:\Program Files\Java\jdk-24`; `JAVA_HOME` is unset.
+- [x] Apache lists Spark 4.3.0 as a stable release and documents Windows support, Python 3.11+, and Java 21/25. Installed Java 24 is outside that documented set. Recommend a separate JDK 21 installation for the research environment; no JDK was installed and no system variable was changed.
+- [x] Documented a local CPU-first Spark/NLP pipeline, reproducible split policy, required classification metrics, model provenance/persistence, future FastAPI boundary and simulated federated-learning experiment plan. No training, UI changes, external inference, or private Vibly user data use occurred.
+
+### Day 8 pipeline plan
+
+1. Ingest only an approved source/version; record access date, terms, split sizes and hashes in a local manifest. Validate schemas and counts without printing examples.
+2. Clean text while preserving negation, emojis and meaningful social-media tokens; normalize usernames/URLs to placeholders, remove duplicates and sensitive metadata, and retain source/split IDs only in protected local metadata.
+3. EDA: aggregate label counts, length distributions, duplicate rates, missing values and subgroup error metrics where permitted. Reports/logs contain aggregates only, never raw abusive/toxic text or identifiers.
+4. Use Spark `local[2]` for reproducible CSV/XML ingestion, filtering, joins, deduplication and Parquet transforms; start with a bounded driver heap and partitions suitable for 16 GB RAM. No Hadoop cluster is needed.
+5. Three-class sentiment: train a CPU baseline (word/character TF-IDF plus linear Logistic Regression or Linear SVM) on TweetEval labels negative/neutral/positive; use the official validation split for choices and untouched official test for final evaluation. Keep Sentiment140's binary experiment separate.
+6. Emotion: multi-label one-vs-rest CPU baseline on GoEmotions, tune thresholds only on validation, and report per-label and macro metrics rather than forcing one emotion per comment.
+7. Toxicity: model the Civil Comments annotator-fraction labels with a documented threshold/soft-target policy; measure per-label performance and identity-associated error gaps. Do not use scores as automatic moderation decisions.
+8. Opinion mining: use MAMS/SemEval XML to extract aspect terms/categories and per-aspect polarity; use sentence-grouped splits. Explore topics with TF-IDF plus NMF or Spark MLlib LDA as exploratory analysis, not as ground-truth opinion labels.
+9. Evaluation: report accuracy, per-class precision and recall, macro-F1, and a confusion matrix for multi-class classification; for multi-label tasks report per-label precision/recall/F1 and threshold policy. Compare against majority and TF-IDF linear baselines.
+10. Reproducibility: preserve official benchmark splits. For any corpus without official validation data, deduplicate first and make a seeded, stratified train/validation/test split (80/10/10); group by source sentence/thread where possible. Never tune against the test set or let identical text cross splits.
+11. Persist approved CPU models only under ignored `ml/models/` or `data/processed/`; accompany each model with a JSON manifest containing dataset/license provenance, data hash, split/seed, label mapping, code/dependency versions and metrics. Do not commit weights or user content.
+12. Future FastAPI integration loads a reviewed local model artifact behind an isolated service boundary; it must not send text to external services or log analyzed content. Define privacy/consent and deletion behavior before attaching analyses to posts/comments.
+13. Federated-learning experiments remain simulated and separate: partition only approved public benchmark data across virtual clients, compare local updates and FedAvg with a centralized baseline, and document that federated learning alone does not guarantee privacy. Never use real Vibly account content.
+
+### Day 8 decisions and blockers
+
+- No raw-data download or training is authorized in this phase; individual dataset terms and commercial rights are not universally resolved.
+- Install a separate supported JDK (recommended JDK 21) before installing `requirements-ml.txt`; Java 24 is currently outside Apache's documented Spark 4.3 runtime set. Any JDK installation or global environment change requires separate approval.
+- The ML dependency file uses bounded ranges for supporting packages; freeze an exact lock after the target JDK is approved and a clean isolated environment is created.
+- Next: confirm academic-only use for the first experiments, check any institutional requirements, then select and acquire only terms-cleared datasets. Day 9 and model training have not begun.
+
+## Day 9 - Apache Spark setup and local data pipeline (2026-12-16–17)
+
+### Work performed
+
+- Read `docs/DATASET_REGISTRY.md`, `requirements-ml.txt`, `README.md`, and this progress file before implementation. Existing Vibly backend, frontend, and local SQLite database were not changed or used by the data pipeline.
+- Initial environment inspection on 2026-12-16 found Python **3.11.9** and Java/Javac **24.0.2** only. On 2026-12-17, the user installed Temurin JDK **21.0.13.1 LTS** under the per-user `%LOCALAPPDATA%\Programs\EclipseAdoptium\jdk-21` path. This work did not install Java or change global/user environment variables.
+- Pinned `requirements-ml.txt` for Python 3.11 and previously created the isolated `.venv-ml`; this update reused that environment without recreating or reinstalling it. The app `.venv` and `backend/requirements.txt` remain separate and unchanged.
+- Added shared bounded Spark session configuration (`local[2]`, 2 GiB driver setting, two shuffle partitions, loopback binding, Spark UI disabled, local scratch/warehouse under ignored `data/processed/`). Added an executable schema/filter/group/count smoke test that compares exact results and stops Spark in `finally`.
+- Updated `big_data/spark_runtime.py` to discover JDK 21 and `.venv-ml` Python dynamically, set `JAVA_HOME`, `PYSPARK_PYTHON`, `PYSPARK_DRIVER_PYTHON`, and local scratch paths for the Spark task, and verify runtime versions before Spark starts. Added `big_data/run_spark.ps1` with `Smoke`, `Tests`, and `Pipeline` tasks; it restores previous PowerShell environment values after the task and does not recreate or reinstall the ML environment.
+- Smoke test now verifies the live Spark JVM Java version and executes a real Python worker task that reports its interpreter path, Python version, and PySpark version.
+- Added original fictional synthetic comments in `data/samples/synthetic_comments.jsonl` (14 input rows, including one exact duplicate and null/empty/whitespace examples). The PySpark transform validates the three supplied labels, drops exact records, removes null/empty text, normalizes whitespace and preserves original text, reports aggregate label counts, and writes partitioned JSONL plus aggregate JSON. Supplied labels are explicitly marked synthetic ground truth, not predictions. No Vibly user content is read.
+- Added deterministic `unittest` cases for real Spark aggregation, fixture counts and output schema, whitespace/original-text behavior, JSONL readback, and invalid schema/labels.
+- Updated `.gitignore` with a narrow exception for the authored JSONL fixture; downloaded datasets and other samples, processed data, `.venv-ml`, database files, credentials, build outputs and models remain excluded.
+
+### Compatibility and execution
+
+- Spark 4.3.0 documents Java 17/21/25 support. The user-installed Temurin JDK 21.0.13.1 now matches the requested supported runtime.
+- The launcher discovers the JDK under `%LOCALAPPDATA%\Programs\EclipseAdoptium\jdk-21`; no absolute user profile is hardcoded in source. README also retains official per-user ZIP installation instructions for another machine.
+- Spark session resource limits: `local[2]`, 2 GiB driver-memory configuration, two shuffle partitions, and local filesystem scratch/warehouse. No Hadoop cluster or GPU is involved.
+
+### Day 9 verification
+
+- `.venv-ml` uses Python **3.11.9**. Installed: PySpark **4.3.0**, Py4J **0.10.9.9**, NumPy **2.2.6**, pandas **2.2.3**, scikit-learn **1.6.1**, matplotlib **3.10.0**, setuptools **65.5.0**, wheel **0.45.1**. `pip check`: **passed**. Transitive versions are inspectable with `.venv-ml\Scripts\python.exe -m pip list --format=freeze`.
+- Verified Java/Javac **21.0.13.1 LTS**. The actual Spark JVM reported Java **21.0.13.1**; the Python worker reported `.venv-ml\Scripts\python.exe`, Python **3.11.9**, and PySpark **4.3.0**.
+- `big_data\run_spark.ps1 -Task Smoke`: **passed, exit code 0**. It started `local[2]`, verified the JVM and worker runtime, printed the DataFrame schema, ran filter/group/count, and checked exact result `{"neutral": 1, "positive": 1}`.
+- `big_data\run_spark.ps1 -Task Tests`: **3 passed** under JDK 21 (real aggregation, invalid schema/label rejection, and synthetic pipeline/output verification).
+- `big_data\run_spark.ps1 -Task Pipeline -OutputPath data\processed\synthetic_comments_launcher_final`: **passed, exit code 0**. Output: 14 source records, 1 exact duplicate removed, 3 null/empty records removed, 10 processed; labels negative 3 / neutral 3 / positive 4.
+- Final existing backend suite via `.venv\Scripts\python.exe -m pytest -q`: **94 passed, 3 Spark-only tests skipped, 1 existing Starlette/httpx deprecation warning**. Spark tests are deliberately skipped in the application environment.
+- Final frontend `npm run build`: **passed** with Vite 7.3.8 (2,249 modules transformed).
+- `pip check`: **passed**. Python compilation of Day 9 source files: **passed**.
+- `git diff --check`: **passed** after the last Spark configuration adjustment. Git reports only a CRLF normalization warning for the edited `.gitignore`.
+- No downloaded corpus, trained model, or production DB change.
+
+### Remaining limitations and next steps
+
+- JDK 21 and the Spark worker configuration are now verified through the reusable launcher. No Java, Python, or PySpark reinstall/recreation was performed for this update.
+- Windows Spark reports missing `winutils.exe` and its native Hadoop library. The smoke action and pipeline succeed without a Hadoop cluster. Hadoop's standard Parquet writer and directory listing fail on this machine, so the sample pipeline uses local JSONL partition files and exact-path readback; this writer is intentionally local-only. Spark also prints `ERROR: Access denied` during JVM shutdown despite successful exit codes; this Windows runtime message remains a known limitation.
+- Dataset rights remain as recorded in `docs/DATASET_REGISTRY.md`; no external dataset is ready for ingestion pending project/institutional and rights decisions.
+- No sentiment, emotion, toxicity, topic/opinion model, FastAPI AI endpoint, or UI integration is implemented. The current pipeline is an ETL demonstration over synthetic data only.
+- Real browser visual checks are unrelated to the unchanged UI and were not part of this data phase.

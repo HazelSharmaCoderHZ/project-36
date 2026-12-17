@@ -24,7 +24,7 @@ Vibly is an Instagram-inspired social platform with a clean white interface and 
 From the project directory:
 
 ```powershell
-cd C:\Users\Dell\Documents\project-36
+Set-Location (Join-Path $env:USERPROFILE 'Documents\project-36')
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend\requirements.txt
@@ -230,9 +230,56 @@ Latest automated and manual verification status, migration state, and remaining 
 - `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
 - `src/` - React application, auth pages/client, social search and relationship UI, and fictional preview
 - `data/demo_accounts.json` - shared fictional preview and seed fixture data, not default database data
+- `docs/DATASET_REGISTRY.md` - researched dataset sources, label schemas, permissions, and limitations
+- `requirements-ml.txt` - pinned dependencies for the separate CPU-first NLP/Spark environment in `.venv-ml`; not part of the FastAPI environment
 - `public/images/` — original local SVG illustrations
 - `tests/` — temporary-database backend tests
 - `data/` — ignored local database and datasets
 - `docs/` — project notes and asset provenance
 
 See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for actual test results and remaining work.
+
+Before downloading any corpus, review [the dataset registry](docs/DATASET_REGISTRY.md). Dataset access, research use, and commercial reuse have different terms. The optional ML environment uses its own `.venv-ml` and the installed per-user JDK 21; do not install ML dependencies into the application `.venv` or commit dataset/model files.
+
+## Day 9 - Local Spark research environment
+
+The ML/Spark environment is intentionally isolated from FastAPI. The verified environment uses Python 3.11.9 and Eclipse Temurin JDK/Javac 21.0.13.1 from `%LOCALAPPDATA%\Programs\EclipseAdoptium\jdk-21`; the previous Java 24 installation remains untouched. [Spark 4.3.0 documents Java 17, 21, and 25 and Python 3.11+](https://spark.apache.org/docs/latest/). The launcher discovers paths dynamically and changes environment variables only in its current PowerShell process.
+
+### Install JDK 21 for this user (one-time manual step)
+
+JDK 21.0.13.1 has been installed and verified for this project. For another Windows development machine, use the official [Eclipse Temurin JDK 21 releases page](https://adoptium.net/temurin/releases/?version=21), select Windows x64 / JDK / ZIP, verify its published SHA-256, and extract it per-user under `%LOCALAPPDATA%\Programs\EclipseAdoptium\jdk-21` so `bin\java.exe` and `bin\javac.exe` are directly inside. This does not require changing global environment variables.
+
+```powershell
+$jdk = Join-Path $env:LOCALAPPDATA 'Programs\EclipseAdoptium\jdk-21'
+if (-not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw "JDK 21 not found at $jdk" }
+$env:JAVA_HOME = $jdk
+$env:PATH = "$jdk\bin;$env:PATH"
+& "$jdk\bin\java.exe" -version
+& "$jdk\bin\javac.exe" -version
+```
+
+Both version commands should report 21. Do not use `setx` or change system/user environment settings. The current `.venv-ml` is already installed; only on a fresh clone, create it if absent and install its pinned dependencies:
+
+```powershell
+if (-not (Test-Path .\.venv-ml\Scripts\python.exe)) { python -m venv .venv-ml }
+$env:PIP_DISABLE_PIP_VERSION_CHECK = '1'
+.\.venv-ml\Scripts\python.exe -m pip install --no-cache-dir --no-build-isolation -r requirements-ml.txt
+```
+
+Pinned packages: setuptools 65.5.0 and wheel 0.45.1 (PySpark's source-build helpers), PySpark 4.3.0, NumPy 2.2.6, pandas 2.2.3, scikit-learn 1.6.1, and matplotlib 3.10.0. The Spark and pipeline tasks need PySpark; the CPU-focused analysis packages are reserved for later ML phases. No model is trained here. PyPI publishes PySpark 4.3.0 as a 455.9 MB source archive; its wheel build can take several minutes on a CPU-first Windows machine. `--no-cache-dir` avoids a user-profile pip-cache permission issue observed on the inspected machine, and `--no-build-isolation` uses the pinned build helpers above.
+
+### Day 9 smoke test and synthetic pipeline
+
+From the repository root, use the reusable PowerShell launcher. It derives the ML interpreter from `.venv-ml`, finds the per-user JDK 21 under `%LOCALAPPDATA%`, validates both runtimes, temporarily sets `JAVA_HOME`, `PYSPARK_PYTHON`, and `PYSPARK_DRIVER_PYTHON` for the run, then restores their previous values. It does not change global settings:
+
+```powershell
+.\big_data\run_spark.ps1 -Task Smoke
+.\big_data\run_spark.ps1 -Task Tests
+.\big_data\run_spark.ps1 -Task Pipeline -OutputPath data\processed\synthetic_comments_run
+```
+
+Available tasks are `Smoke`, `Tests`, and `Pipeline`. The smoke test reports the live JVM version and executes an RDD task that verifies the actual Spark worker executable, Python version, and PySpark version. Spark runs only `local[2]`, starts with a 2 GiB driver-memory setting and two shuffle partitions, disables the Spark UI, binds the driver to loopback, and stores scratch/warehouse data under ignored `data/processed/.spark-tmp/`. The pipeline reads only the original fictional fixture at `data/samples/synthetic_comments.jsonl`, validates its schema and labels, drops exact duplicates, excludes null/empty text, collapses whitespace while retaining `original_text`, and writes partitioned JSONL plus aggregate-only JSON under `data/processed/`. The supplied labels are demonstration ground truth, never model predictions. This pipeline does not connect to SQLite or use private Vibly data. Partition writing uses local Spark Python workers because Hadoop's default Windows file output path requires `winutils.exe`; this local-only writer is not intended for a remote cluster. Output folders must be empty; choose a fresh `-OutputPath` for subsequent runs.
+
+The fixture is original synthetic text created for Project 36 and contains no real identities; it was not copied from an external dataset and uses no external image/text assets or runtime service. Its reuse follows whatever license is ultimately selected for this repository. Raw public datasets are not downloaded by this phase.
+
+JDK 21.0.13.1 verification now passes: the smoke test reports the Spark JVM's actual `21.0.13.1` and the actual worker as `.venv-ml\Scripts\python.exe` / Python 3.11.9 / PySpark 4.3.0. Windows still warns that `winutils.exe` and Hadoop's native library are absent and prints `ERROR: Access denied` during shutdown despite a successful exit code. The pipeline avoids the affected Hadoop-backed writer/listing path. See [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md) for exact verification results.
