@@ -4,7 +4,7 @@
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. The authenticated frontend and FastAPI backend support image posts, profiles, likes, comments, private follow requests, approved follower access, settings, notifications, and gated local account search alongside a separate fictional preview mode. Accounts are private by default; locally public accounts remain behind authenticated, development-only access controls. BeforePost provides a private, on-demand VADER caption preview in the composer. CommentPilot remains planned. The experimental supervised TF-IDF/Logistic Regression baseline was trained only on authored synthetic data and is research-only. Unrestricted public discovery, messaging, and password recovery are not implemented.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. The authenticated frontend and FastAPI backend support image posts, profiles, likes, comments, private follow requests, approved follower access, settings, notifications, and gated local account search alongside a separate fictional preview mode. Accounts are private by default; locally public accounts remain behind authenticated, development-only access controls. BeforePost provides a private, on-demand VADER caption preview in the composer. CommentPilot provides an owner-requested, bounded sentiment summary of comments on the owner's post. Both use local rule-based VADER and make no external AI requests. The experimental supervised TF-IDF/Logistic Regression baseline was trained only on authored synthetic data and is research-only. Unrestricted public discovery, messaging, and password recovery are not implemented.
 
 ## Constraints
 
@@ -213,7 +213,10 @@ Remove-Item -LiteralPath $testUploads -Recurse
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest tests
+npm run test:ui
 npm run build
+.\.venv\Scripts\python.exe -m pip check
+.\.venv-ml\Scripts\python.exe -m pip check
 git diff --check
 ```
 
@@ -228,6 +231,7 @@ Latest automated and manual verification status, migration state, and remaining 
 - `backend/posts/` - private image-post APIs and authorized paginated feed
 - `backend/social/` and `backend/access.py` - follow graph, private/public access rules, controlled local search, and shared access checks
 - `backend/notifications/` - persistent activity events, visibility filtering, and unread/read APIs
+- `backend/commentpilot/` — authenticated, owner-only, in-memory comment sentiment analytics
 - `backend/scripts/seed_test_accounts.py` - explicit isolated development seed utility
 - `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
 - `src/` - React application, auth pages/client, social search and relationship UI, and fictional preview
@@ -367,3 +371,27 @@ The route invokes the local VADER library within the FastAPI process; it starts 
 VADER is pinned as `vaderSentiment==3.3.2` in `backend/requirements.txt` and `requirements-ml.txt`. Install the backend package with the normal `python -m pip install -r backend\requirements.txt` setup command; do not install PySpark or the rest of the ML stack into the backend environment. The analyzer initializes lazily and thread-safely. No migration was added.
 
 To verify the UI manually, start the API and Vite using the Run locally instructions, sign in, and open **Create**. At 1440px and 375px, check that the panel fits and remains keyboard reachable. Analyze a positive, neutral, and negative draft; verify the result is labelled automated sentiment analysis, score components and engine version appear, and no reader reaction is promised. Edit one character and confirm the old result clears immediately; submit an analysis then edit/close quickly and confirm the previous response does not return. Select an image and publish without pressing Analyze to confirm the composer still publishes normally. Stop the API while logged in and verify analysis shows an error without clearing or rewriting the caption. Day 13 browser-based visual and manual composer verification has not been performed in this environment and remains pending. Earlier user-confirmed Day 6 checks and exercised Day 7 social workflows are recorded separately in PROJECT_PROGRESS.md. The latest finalization run passed 109 backend tests (one existing Starlette/httpx deprecation warning), 21 ML/Spark tests, 2 frontend request-sequence tests, both environments' `pip check`, and the Vite production build. `git diff --check` also passed. The Day 13 panel was not browser-tested.
+
+## Day 14 - CommentPilot Phase A: comment sentiment analytics
+
+The owner can open CommentPilot from their own real post and request `POST /api/posts/{post_id}/commentpilot/analyze`. The endpoint requires an authenticated session and the existing trusted-origin double-submit CSRF token. A non-owner receives the same 404 as a missing post, including when the non-owner follows the account. Requests are limited to 10 per account per minute per API process.
+
+Only comments visible under the existing `GET /api/posts/{post_id}/comments` rules are eligible. Accounts blocked in either direction are excluded before eligible totals are counted or comment text is analyzed. Comments are ordered oldest first by creation timestamp and then stable comment ID. The endpoint analyzes up to 500 eligible comments; larger sets report the total, analyzed count, `complete: false`, and `oldest_first_created_at_then_comment_id` selection method. Percentages use the analyzed subset as the denominator. Empty sets return zero counts and a factual empty summary.
+
+Each result includes comment ID, safe username/display name, authorized comment text, timestamp, and sentiment label. The response provides positive/neutral/negative counts and percentages, VADER identifier/version, and a factual largest-group summary. The frontend offers sentiment filters, a compact distribution, partial-result disclosure, refresh, and a context limitation note. It takes no automated moderation, deletion, hiding, reporting, or reply action. Results and input are not logged or persisted; no migration or database writes are involved. The endpoint sets `Cache-Control: private, no-store` and `Vary: Cookie`, including error responses. The UI clears results on post changes and suppresses late responses from a previous post or superseded request.
+
+Use the existing local VADER engine (`vaderSentiment==3.3.2`); labels are rule-based sentiment classifications, not probabilities or confidence. The process-local rate limiter resets on API restart and would need shared storage for multi-worker deployments. Analysis returns comment text already visible to the post owner through the existing authorized comment view.
+
+To manually verify CommentPilot, run the API and Vite, sign in as the owner of a post with comments, open the post's CommentPilot panel, and run analysis at 1440px and 375px. Check all/positive/neutral/negative filters, empty comments, loading/error/retry, refresh, and a post with over 500 comments if available. Sign in as a different account and verify the endpoint is not available from that account. Create a block in either direction and verify those comments do not affect totals or appear in results. Browser automation was unavailable during this implementation; Day 14 visual/manual checks and Day 13 BeforePost viewport/interaction acceptance therefore remain pending.
+
+Day 14 automated verification: **115 backend tests passed** (one existing Starlette/httpx deprecation warning), **21 ML/Spark tests passed**, **4 frontend request-sequence tests passed**, Vite production build passed (2,251 modules transformed), and both Python environments' `pip check` passed. See PROJECT_PROGRESS.md for timing and the Windows Spark shutdown warning. Re-run with:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests
+.\big_data\run_spark.ps1 -Task Tests
+npm run test:ui
+npm run build
+.\.venv\Scripts\python.exe -m pip check
+.\.venv-ml\Scripts\python.exe -m pip check
+git diff --check
+```

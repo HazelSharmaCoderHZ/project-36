@@ -6,7 +6,7 @@
 - Provisional product name: **Vibly**, pending commercial name clearance.
 - Tagline: **Share better. Connect smarter.**
 - Instagram-inspired social platform; clean white UI; `#635BDB` accent.
-- Essential product features: image posts, profiles, likes, comments, follows, and user search. BeforePost provides on-demand VADER sentiment analysis; CommentPilot remains planned.
+- Essential product features: image posts, profiles, likes, comments, follows, and user search. BeforePost provides on-demand VADER sentiment analysis; CommentPilot provides owner-requested sentiment analytics for authorized comments on the owner's posts.
 - Budget INR 0; 30 days at 90 minutes/day; sole developer; Windows; 16 GB RAM; Intel UHD Graphics 620; CPU-first ML; no paid APIs or Hadoop.
 
 ## Day 1 - Foundation
@@ -286,6 +286,41 @@
 
 - `git diff --check`: **passed**. Ignore checks confirm `.venv-ml`, generated raw JSONL, processed/report outputs, SQLite databases, uploaded images, credentials, model artifacts, `node_modules`, and `dist` are excluded. No such local/generated artifacts are included in the source changes. The authored evaluation and Day 11 synthetic source fixtures are Git-visible only through narrow `.gitignore` exceptions.
 - Running bare `.venv\Scripts\python.exe -m pytest` at repository root attempts to collect `tests_ml/` with the backend-only environment and fails collection because scikit-learn/joblib are intentionally absent there. Use the documented separated commands: `pytest tests` for backend and `big_data\run_spark.ps1 -Task Tests` for ML/Spark. At Day 12 close, the ML/Spark suite had completed 20 tests successfully; Day 13 added its own service hardening test, and the combined current suite result is recorded in the Day 13 verification section.
+
+## Day 14 - CommentPilot Phase A: comment sentiment analytics (2026-12-17)
+
+### BeforePost acceptance check
+
+- Browser tooling is unavailable in this environment. The Day 13 BeforePost composer has not been visually inspected at desktop/mobile widths during this phase; its analysis states, stale response behavior, and independent publishing remain pending manual acceptance. No visual acceptance is claimed.
+
+### Implementation
+
+- Added owner-only `POST /api/posts/{post_id}/commentpilot/analyze`, requiring the existing session authentication and trusted-origin double-submit CSRF token. Missing posts and non-owned posts return the same 404. A pending or accepted follower cannot invoke this owner's analytics endpoint.
+- Reused the existing thread-safe local VADER service; no Spark JVM, external service, model training, private-data training, or external corpus is involved.
+- Applied the same comment visibility selection as `GET /api/posts/{post_id}/comments`: accounts blocked by or blocking the post owner are excluded before eligible totals are counted and before comment text is loaded for analysis.
+- Analyzed comments in deterministic oldest-first order by `created_at`, then `id`. At most 500 eligible comments are analyzed per request. Larger sets report `complete: false`, total eligible count, analyzed count, and `oldest_first_created_at_then_comment_id` as the selection policy. Distribution percentages use analyzed comments as the denominator.
+- Response includes stable comment IDs, authorized plain-text bodies, safe usernames/display names, timestamps, sentiment labels, label counts/percentages, VADER engine/version, and a factual largest-group summary. Empty comment sets return zero distribution and a short empty-state summary. No analysis result or comment is written to the database or logged.
+- CommentPilot responses, including errors and rate-limit responses, are marked `Cache-Control: private, no-store` and `Vary: Cookie`. Authenticated analysis is limited to 10 requests per account per minute per API process.
+- Replaced the real-post placeholder with an owner-only responsive panel: Analyze/Refresh, counts, partial-analysis notice, sentiment distribution, filters, individual labels, and error/loading/empty states. It explains context limitations and that labels are not probabilities. No comment actions are automated. UI results are cleared when the post changes; request sequencing suppresses late responses.
+- Added temporary-database endpoint tests for authentication, CSRF, non-owner and accepted-follower denial, empty sets, VADER aggregation, block exclusion in both directions, stable IDs, no persistence, the 500-comment cap/selection disclosure, rate limiting, safe errors, and no private text in logs. Extended UI request-sequence tests for post switching and refresh supersession.
+- No model, schema, migration, authentication, social API, or application database changes were made.
+
+### Verification
+
+- Focused CommentPilot backend tests: **6 passed** (one existing Starlette/httpx deprecation warning).
+- Full backend regression suite: **115 passed, 1 existing Starlette/httpx deprecation warning** in 52.50 seconds (finalization rerun).
+- Full ML/Spark suite: **21 passed** in 57.306 seconds using Python 3.11.9, PySpark 4.3.0, and JDK 21.0.13.1. The existing Windows `winutils.exe`/native Hadoop warnings and post-success `ERROR: Access denied` remain.
+- Frontend request-sequence unit tests: **4 passed**. Production build: **passed**, Vite 7.3.8 (2,251 modules transformed).
+- Backend and ML environment `pip check`: **passed**; no broken requirements.
+- `git diff --check`: passed. Phase changes are limited to the CommentPilot API, frontend panel/request sequencing tests, and Day 14 documentation.
+- Browser tooling is unavailable; Day 14 visual/manual testing and Day 13 BeforePost visual/manual acceptance remain pending. Manual checks are listed in README.md. No visual acceptance is claimed.
+
+### Limitations
+
+- The 10/minute limiter is process-local and resets when the API restarts; multi-worker deployment would require a shared limiter.
+- Analysis is a snapshot of the oldest eligible comments, not a continuously updated result; refreshing is required to include newer comments. Each request is bounded to 500 comments.
+- VADER is rule-based, English-oriented sentiment analysis. It may misread sarcasm, mixed sentiment, context, or domain usage. Labels are not calibrated probabilities or commenter intent.
+- CommentPilot returns comment text the post owner can already access through the existing comment endpoint. It does not persist analytics or perform moderation, hiding, reporting, deletion, or replies.
 
 
 ## Day 13 - BeforePost Phase A: on-demand caption sentiment preview (2026-12-17)

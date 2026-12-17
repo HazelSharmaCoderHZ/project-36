@@ -3,6 +3,7 @@ import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send, Sparkles } from '
 import { authRequest } from '../authApi'
 import Avatar from './Avatar'
 import CommentPanel from './CommentPanel'
+import CommentPilotPanel from './CommentPilotPanel'
 
 function PreviewPostCard({ post, commentPilot }) {
   const [liked, setLiked] = useState(false)
@@ -21,7 +22,7 @@ function PreviewPostCard({ post, commentPilot }) {
   </article>
 }
 
-function RealPostCard({ post, currentUser, commentPilot, onChanged }) {
+function RealPostCard({ post, currentUser, onChanged }) {
   const isOwner = post.author.id === currentUser?.id
   const [menu, setMenu] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -31,6 +32,7 @@ function RealPostCard({ post, currentUser, commentPilot, onChanged }) {
   const [commentCount, setCommentCount] = useState(post.comment_count)
   const [liking, setLiking] = useState(false)
   const [commentsOpen, setCommentsOpen] = useState(false)
+  const [commentPilotOpen, setCommentPilotOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -94,7 +96,8 @@ function RealPostCard({ post, currentUser, commentPilot, onChanged }) {
         : <p className="caption"><b>{post.handle}</b>{post.caption ? ` ${post.caption}` : ''}</p>}
       <button className="muted comment-count-button" onClick={() => setCommentsOpen(value => !value)}>{commentCount === 0 ? 'Add a comment' : `View all ${commentCount} comments`}</button>
       {commentsOpen && <CommentPanel post={post} onCountChange={updateCommentCount}/>}
-      {isOwner && <button className="pilot" onClick={()=>commentPilot(post)}><Sparkles size={15}/> CommentPilot <span>Planned</span></button>}
+      {isOwner && <button className="pilot" type="button" aria-expanded={commentPilotOpen} onClick={()=>setCommentPilotOpen(value => !value)}><Sparkles size={15}/> CommentPilot <span>{commentPilotOpen ? 'Close' : 'Analyze'}</span></button>}
+      {isOwner && commentPilotOpen && <CommentPilotPanel key={post.id} post={post}/>}
       <small className="post-time">{post.time}</small>
       {message&&<p className="post-success" role="status">{message}</p>}
       {error&&<p className="post-error" role="alert">{error}</p>}
@@ -105,5 +108,5 @@ function RealPostCard({ post, currentUser, commentPilot, onChanged }) {
 export default function PostCard({ post, currentUser, commentPilot, onChanged }) {
   return post.preview
     ? <PreviewPostCard post={post} commentPilot={commentPilot}/>
-    : <RealPostCard post={post} currentUser={currentUser} commentPilot={commentPilot} onChanged={onChanged}/>
+    : <RealPostCard post={post} currentUser={currentUser} onChanged={onChanged}/>
 }

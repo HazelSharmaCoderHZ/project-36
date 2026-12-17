@@ -1,4 +1,4 @@
-export function createBeforePostRequestSequence() {
+export function createRequestSequence() {
   let current = 0
   return {
     begin() {
@@ -13,3 +13,5 @@ export function createBeforePostRequestSequence() {
     },
   }
 }
+
+export const createBeforePostRequestSequence = createRequestSequence
