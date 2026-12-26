@@ -3,13 +3,16 @@ import { LoaderCircle, RefreshCw, Sparkles } from 'lucide-react'
 import { authRequest } from '../authApi'
 import { createRequestSequence } from '../beforePostRequest'
 import { displayPostTime } from '../postApi'
+import { filterCommentPilotComments } from '../commentPilotFilters'
 import Avatar from './Avatar'
 
 const SENTIMENTS = ['positive', 'neutral', 'negative']
+const INTENTS = ['Question', 'Appreciation', 'Suggestion', 'Complaint', 'General']
 
 export default function CommentPilotPanel({ post }) {
   const [result, setResult] = useState(null)
-  const [filter, setFilter] = useState('all')
+  const [sentimentFilter, setSentimentFilter] = useState('all')
+  const [intentFilter, setIntentFilter] = useState('all')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const requestSequence = useRef(null)
@@ -21,7 +24,8 @@ export default function CommentPilotPanel({ post }) {
   useEffect(() => {
     requestSequence.current.invalidate()
     setResult(null)
-    setFilter('all')
+    setSentimentFilter('all')
+    setIntentFilter('all')
     setLoading(false)
     setError('')
     return () => requestSequence.current.invalidate()
@@ -43,7 +47,10 @@ export default function CommentPilotPanel({ post }) {
   }
 
   const currentResult = result?.post_id === postId ? result : null
-  const visibleComments = (currentResult?.comments || []).filter(comment => filter === 'all' || comment.sentiment === filter)
+  const visibleComments = filterCommentPilotComments(currentResult?.comments || [], {
+    sentiment: sentimentFilter,
+    intent: intentFilter,
+  })
 
   return <section className="commentpilot-panel" aria-label="CommentPilot comment sentiment analysis">
     <div className="commentpilot-heading">
@@ -76,9 +83,31 @@ export default function CommentPilotPanel({ post }) {
             })}
           </div>
           <p className="commentpilot-summary">{currentResult.summary}</p>
-          <div className="commentpilot-filters" role="group" aria-label="Filter analyzed comments">
-            <button type="button" aria-pressed={filter === 'all'} className={filter === 'all' ? 'selected' : ''} onClick={() => setFilter('all')}>All ({currentResult.analyzed_comments})</button>
-            {SENTIMENTS.map(label => <button type="button" key={label} aria-pressed={filter === label} className={`${filter === label ? 'selected ' : ''}${label}`} onClick={() => setFilter(label)}>{label} ({currentResult.distribution[label].count})</button>)}
+          <section className="commentpilot-intents" aria-label="Primary intent overview">
+            <h3>Primary intent <small>one category per analyzed comment</small></h3>
+            <div className="commentpilot-intent-overview">
+              {INTENTS.map(category => {
+                const item = currentResult.primary_intent_distribution[category]
+                return <button type="button" key={category} aria-pressed={intentFilter === category} className={intentFilter === category ? 'selected' : ''} onClick={() => setIntentFilter(intentFilter === category ? 'all' : category)}>
+                  <span>{category}</span><b>{item.count} · {item.percentage}%</b>
+                </button>
+              })}
+            </div>
+          </section>
+          <h3 className="commentpilot-overlap-heading">Detected review cues <small>overlapping categories; counts may include the same comment</small></h3>
+          <div className="commentpilot-action-groups" aria-label="Intent cues to review">
+            <button type="button" aria-pressed={intentFilter === 'Question'} onClick={() => setIntentFilter(intentFilter === 'Question' ? 'all' : 'Question')}><b>Questions to review</b><span>{currentResult.question_count} detected</span></button>
+            <button type="button" aria-pressed={intentFilter === 'Suggestion'} onClick={() => setIntentFilter(intentFilter === 'Suggestion' ? 'all' : 'Suggestion')}><b>Suggestions</b><span>{currentResult.suggestion_count} detected</span></button>
+            <button type="button" aria-pressed={intentFilter === 'Complaint'} onClick={() => setIntentFilter(intentFilter === 'Complaint' ? 'all' : 'Complaint')}><b>Complaints</b><span>{currentResult.complaint_count} detected</span></button>
+          </div>
+          <p className="commentpilot-actionable-summary">{currentResult.actionable_summary}</p>
+          <div className="commentpilot-filters" role="group" aria-label="Filter by sentiment">
+            <button type="button" aria-pressed={sentimentFilter === 'all'} className={sentimentFilter === 'all' ? 'selected' : ''} onClick={() => setSentimentFilter('all')}>All sentiments</button>
+            {SENTIMENTS.map(label => <button type="button" key={label} aria-pressed={sentimentFilter === label} className={`${sentimentFilter === label ? 'selected ' : ''}${label}`} onClick={() => setSentimentFilter(sentimentFilter === label ? 'all' : label)}>{label}</button>)}
+          </div>
+          <div className="commentpilot-filters commentpilot-intent-filters" role="group" aria-label="Filter by intent category">
+            <button type="button" aria-pressed={intentFilter === 'all'} className={intentFilter === 'all' ? 'selected' : ''} onClick={() => setIntentFilter('all')}>All categories</button>
+            {INTENTS.map(category => <button type="button" key={category} aria-pressed={intentFilter === category} className={intentFilter === category ? 'selected' : ''} onClick={() => setIntentFilter(intentFilter === category ? 'all' : category)}>{category}</button>)}
           </div>
           <div className="commentpilot-comments" aria-live="polite">
             {visibleComments.map(comment => <article className="commentpilot-comment" key={comment.comment_id}>
@@ -87,7 +116,11 @@ export default function CommentPilotPanel({ post }) {
                 <p><b>{comment.username}</b> <span>{comment.body}</span></p>
                 <small>{displayPostTime(comment.created_at)}</small>
               </div>
-              <span className={`commentpilot-label ${comment.sentiment}`}>{comment.sentiment}</span>
+              <div className="commentpilot-labels">
+                <span className={`commentpilot-label ${comment.sentiment}`}>{comment.sentiment}</span>
+                <span className="commentpilot-intent-label">{comment.primary_intent}</span>
+                {comment.additional_intents.map(category => <span className="commentpilot-intent-extra" key={category}>{category}</span>)}
+              </div>
             </article>)}
             {visibleComments.length === 0 && <p className="commentpilot-empty">No comments match this filter.</p>}
           </div>

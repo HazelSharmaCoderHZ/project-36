@@ -4,7 +4,7 @@
 
 Vibly is the provisional working product name for **Project 36 — Large-Scale Social Media Sentiment and Opinion Mining**, an academic project. Commercial name clearance is pending.
 
-Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. The authenticated frontend and FastAPI backend support image posts, profiles, likes, comments, private follow requests, approved follower access, settings, notifications, and gated local account search alongside a separate fictional preview mode. Accounts are private by default; locally public accounts remain behind authenticated, development-only access controls. BeforePost provides a private, on-demand VADER caption preview in the composer. CommentPilot provides an owner-requested, bounded sentiment summary of comments on the owner's post. Both use local rule-based VADER and make no external AI requests. The experimental supervised TF-IDF/Logistic Regression baseline was trained only on authored synthetic data and is research-only. Unrestricted public discovery, messaging, and password recovery are not implemented.
+Vibly is an Instagram-inspired social platform with a clean white interface and `#635BDB` accent. Essential product features are image posts, profiles, likes, comments, follows, and user search. The authenticated frontend and FastAPI backend support image posts, profiles, likes, comments, private follow requests, approved follower access, settings, notifications, and gated local account search alongside a separate fictional preview mode. Accounts are private by default; locally public accounts remain behind authenticated, development-only access controls. BeforePost provides a private, on-demand VADER caption preview in the composer. CommentPilot provides owner-requested sentiment and rule-based intent summaries for up to 500 authorized comments on the owner's post. Neither sends data to an external AI service. The experimental supervised TF-IDF/Logistic Regression baseline was trained only on authored synthetic data and is research-only. Unrestricted public discovery, messaging, and password recovery are not implemented.
 
 ## Constraints
 
@@ -232,6 +232,7 @@ Latest automated and manual verification status, migration state, and remaining 
 - `backend/social/` and `backend/access.py` - follow graph, private/public access rules, controlled local search, and shared access checks
 - `backend/notifications/` - persistent activity events, visibility filtering, and unread/read APIs
 - `backend/commentpilot/` — authenticated, owner-only, in-memory comment sentiment analytics
+- `ml/intent_service.py` — standalone, deterministic rule-based intent labels; imports no Spark runtime
 - `backend/scripts/seed_test_accounts.py` - explicit isolated development seed utility
 - `backend/database/`, `backend/models/`, `backend/migrations/` — SQLite configuration, models, Alembic
 - `src/` - React application, auth pages/client, social search and relationship UI, and fictional preview
@@ -395,3 +396,13 @@ npm run build
 .\.venv-ml\Scripts\python.exe -m pip check
 git diff --check
 ```
+
+## Day 15 - CommentPilot Phase B: rule-based comment intent
+
+CommentPilot now detects Question, Appreciation, Suggestion, Complaint, and General using transparent local lexical and sentence-structure patterns. This is a deterministic rule baseline, not a trained classifier, and does not infer author psychology. Sentiment labels are not used to infer intent. Multiple cues can be returned. The primary category is the strongest specific cue; if cue strengths tie, the stable priority is Question, Suggestion, Complaint, then Appreciation. General is only the fallback when no specific rule matches.
+
+The owner-only API retains Day 14 sentiment fields and adds per-comment primary/additional intents, one-label-per-comment primary counts and percentages, overlapping detected-category counts and percentages, counts for detected questions/suggestions/complaints, and a factual summary scoped to the analyzed set. It continues to reuse authentication, CSRF, block filtering, rate limits, private cache controls, and the 500-comment bound. For partial analyses the summary explicitly says it covers the analyzed oldest 500-comment subset. Complaint and negative sentiment are not abuse determinations.
+
+An authored, balanced, 60-comment fixture is checked in at `data/samples/day15_comment_intents.jsonl`. Its labels are frozen in `docs/day15_intent_evaluation_manifest.json` by SHA-256 before evaluation. Reproduce evaluation with `.\.venv-ml\Scripts\python.exe -m ml.intent_evaluation`; reports are written under ignored `data/reports/day15_intent_evaluation/`. This runs classification only; it trains no model and uses no external corpus. The fixture reports 0.9333 primary accuracy, 0.9342 macro-F1, 0.9538 multilabel micro-F1, and 0.9167 exact category-set accuracy. Its small, single-author synthetic English examples do not establish real-world accuracy.
+
+Day 15 verification passed: **135 backend tests**, **22 ML/Spark tests**, **5 frontend tests**, Vite production build, both Python environments' `pip check`, and `git diff --check`. The backend has the existing Starlette/httpx deprecation warning; Windows Spark logs the previously documented Hadoop warnings and post-success shutdown error. Manual verification remains pending because browser tooling is unavailable. After starting Vibly, open CommentPilot on an owned post and check the primary-category overview, overlapping question/suggestion/complaint groups, sentiment and category filters together, empty and partial states, and responsive layout at desktop and 375px. Confirm that Complaint labels trigger no moderation action. Day 13 BeforePost browser acceptance also remains pending.

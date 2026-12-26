@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createBeforePostRequestSequence, createRequestSequence } from '../src/beforePostRequest.js'
+import { filterCommentPilotComments } from '../src/commentPilotFilters.js'
 
 test('caption edits invalidate pending analyses and only latest response remains current', () => {
   const requests = createBeforePostRequestSequence()
@@ -40,4 +41,21 @@ test('refreshing CommentPilot analysis supersedes the in-flight request', () => 
 
   assert.equal(requests.isCurrent(firstAnalysis), false)
   assert.equal(requests.isCurrent(refresh), true)
+})
+
+test('CommentPilot applies sentiment and primary-or-additional intent filters together', () => {
+  const comments = [
+    { comment_id: 1, sentiment: 'positive', primary_intent: 'Suggestion', additional_intents: ['Question'] },
+    { comment_id: 2, sentiment: 'negative', primary_intent: 'Complaint', additional_intents: ['Appreciation'] },
+    { comment_id: 3, sentiment: 'positive', primary_intent: 'General', additional_intents: [] },
+  ]
+
+  assert.deepEqual(
+    filterCommentPilotComments(comments, { sentiment: 'positive', intent: 'Question' }).map(item => item.comment_id),
+    [1],
+  )
+  assert.deepEqual(
+    filterCommentPilotComments(comments, { sentiment: 'all', intent: 'Appreciation' }).map(item => item.comment_id),
+    [2],
+  )
 })

@@ -1,0 +1,22 @@
+{
+  "dataset_id": "vibly-authored-synthetic-comment-intents-v1",
+  "created_date": "2026-12-17",
+  "record_count": 60,
+  "source": "Original fictional comments authored for this evaluation; no user data or external corpus.",
+  "labels_frozen_before_evaluation": true,
+  "label_policy": "expected_primary is the independently assigned dominant communicative category; expected_categories includes all independently assigned supported categories and always includes expected_primary.",
+  "primary_category_counts": {
+    "Question": 12,
+    "Appreciation": 12,
+    "Suggestion": 12,
+    "Complaint": 12,
+    "General": 12
+  },
+  "sha256": "5f3ef3b5cd178de3b833fde01228e5902a228a0be8cb095a31ed64eb2d33a69d",
+  "limitations": [
+    "Small, authored, synthetic English-only sample.",
+    "Single-author labels do not measure inter-annotator agreement.",
+    "Category boundary decisions and the expected label balance are artificial.",
+    "Results do not establish real-world social-media intent accuracy."
+  ]
+}

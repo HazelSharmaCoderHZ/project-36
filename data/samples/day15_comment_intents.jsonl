@@ -1,0 +1,60 @@
+{"id":"q01","text":"How can I change my profile photo?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q02","text":"Where do saved posts appear?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q03","text":"Why is the image cropped here?","expected_primary":"Question","expected_categories":["Question","Complaint"]}
+{"id":"q04","text":"Does this feature work on Android?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q05","text":"What is the maximum image size?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q06","text":"Any way to turn off these alerts?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q07","text":"Not sure if comments are visible to followers","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q08","text":"Who can see this post when my account is private?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q09","text":"Is the upload supposed to take this long?","expected_primary":"Question","expected_categories":["Question","Complaint"]}
+{"id":"q10","text":"Can I edit the caption after it is live?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q11","text":"Anyone know where the settings moved?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"q12","text":"When does the preview finish loading?","expected_primary":"Question","expected_categories":["Question"]}
+{"id":"a01","text":"Thanks for making the controls easy to find!","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a02","text":"I really appreciate the clear privacy notice.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a03","text":"Beautiful colors on this page ✨","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a04","text":"That tip helped a ton, thank you.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a05","text":"Great update, the gallery feels smoother.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a06","text":"Nice work on the crop tool.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a07","text":"Love how simple this is 🙂","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a08","text":"This guide was super useful.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a09","text":"Kudos to whoever wrote the setup steps.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a10","text":"Honestly, I'm glad this exists.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a11","text":"The layout looks lovely today.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"a12","text":"Thanks again!! saved me a minute.","expected_primary":"Appreciation","expected_categories":["Appreciation"]}
+{"id":"s01","text":"Please add an option to reorder photos.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s02","text":"Consider showing the crop area before posting.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s03","text":"Maybe include a save draft button?","expected_primary":"Suggestion","expected_categories":["Suggestion","Question"]}
+{"id":"s04","text":"It would help to preview alt text before publishing.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s05","text":"One improvement: let us zoom into images.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s06","text":"I'd recommend adding a mute switch for alerts.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s07","text":"Could we get a landscape crop option?","expected_primary":"Suggestion","expected_categories":["Suggestion","Question"]}
+{"id":"s08","text":"How about a larger thumbnail grid?","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s09","text":"Try keeping the caption open while editing.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s10","text":"Please let us change the order after upload.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s11","text":"A compact view might work better on phones.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"s12","text":"Maybe move the publish button closer to the image.","expected_primary":"Suggestion","expected_categories":["Suggestion"]}
+{"id":"c01","text":"The upload fails each time I try.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c02","text":"My image became blurry after publishing.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c03","text":"I can't find my draft anymore.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c04","text":"The comment list takes too long to load.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c05","text":"The app keeps freezing when I edit.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c06","text":"This privacy toggle doesn't save.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c07","text":"Still waiting for the image to finish uploading.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c08","text":"The search results disappeared again.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c09","text":"I get an error whenever I open settings.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c10","text":"The new layout is hard to use on my phone.","expected_primary":"Complaint","expected_categories":["Complaint"]}
+{"id":"c11","text":"Why does my post vanish after refresh?","expected_primary":"Complaint","expected_categories":["Complaint","Question"]}
+{"id":"c12","text":"Love the idea, but the preview keeps crashing.","expected_primary":"Complaint","expected_categories":["Complaint","Appreciation"]}
+{"id":"g01","text":"Photo from the walk this morning.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g02","text":"Adding a small update for friends.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g03","text":"I used the blue filter on this picture.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g04","text":"Here is the recipe I mentioned earlier.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g05","text":"The album has three photos.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g06","text":"Hello from the train 🙂","expected_primary":"General","expected_categories":["General"]}
+{"id":"g07","text":"Today’s sky over the park.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g08","text":"Posted this before heading out.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g09","text":"A quiet afternoon at home.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g10","text":"This is my second photo from today.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g11","text":"I don't have much to add today, just a photo from the garden.","expected_primary":"General","expected_categories":["General"]}
+{"id":"g12","text":"We made pasta for lunch.","expected_primary":"General","expected_categories":["General"]}

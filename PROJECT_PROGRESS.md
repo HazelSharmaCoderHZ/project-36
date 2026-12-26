@@ -322,6 +322,38 @@
 - VADER is rule-based, English-oriented sentiment analysis. It may misread sarcasm, mixed sentiment, context, or domain usage. Labels are not calibrated probabilities or commenter intent.
 - CommentPilot returns comment text the post owner can already access through the existing comment endpoint. It does not persist analytics or perform moderation, hiding, reporting, deletion, or replies.
 
+## Day 15 - CommentPilot Phase B: intent classification and insights (2026-12-17 to 2026-12-18)
+
+### Implementation
+
+- Added `ml/intent_service.py`, a reusable deterministic local rule service with Question, Appreciation, Suggestion, Complaint, and General categories. It imports no Spark/ML model, uses no sentiment label as an intent cue, and does not infer author psychology. Validation rejects non-string, empty, overlength, and unsupported-control input without echoing the text.
+- The classifier uses separate lexical and sentence-structure cues. It returns overlapping detected categories when multiple cues match. Primary selection is strongest cue score: WH-question/strong suggestion/complaint/gratitude cues score 3; supporting question/suggestion/complaint/praise cues score 2. Ties follow Question, Suggestion, Complaint, Appreciation. General is emitted only when no specific cue matches. Version: `ViblyRuleBasedIntent 1.0.0`; this is not a trained intent classifier.
+- Extended the Day 14 owner-only analysis response with per-comment primary/additional intent fields, one-primary-per-comment counts/percentages, overlapping detected-category counts/percentages, question/suggestion/complaint counts, engine/version and a factual actionable summary. Existing sentiment fields and summary remain.
+- The API summary states that detected intent cues can overlap and are not evidence of abuse or author psychology. It describes the analyzed 500-comment subset on partial results. Existing authentication, CSRF, owner-only access, blocked-account exclusion, deterministic ordering, rate limit, no-store headers, and no-write behavior are retained.
+- Updated the CommentPilot panel with a primary-category overview, explicitly overlapping review-cue groups, combined sentiment and intent filters, per-comment primary/additional labels, and short actionable insights. Complaints are not surfaced as automatic abuse flags; there are no reply/delete/hide/report actions.
+- Added fixture `data/samples/day15_comment_intents.jsonl`, with 60 fictional, authored comments, 12 primary examples per category and six multi-category examples. Labels were frozen before evaluation; the manifest records SHA-256 `5f3ef3b5cd178de3b833fde01228e5902a228a0be8cb095a31ed64eb2d33a69d`. No private user comments or external datasets were used. Generated evaluation reports are ignored under `data/reports/day15_intent_evaluation/`.
+- Added an ML-environment evaluation command `python -m ml.intent_evaluation`; it verifies the fixture hash, uses scikit-learn metrics only, performs no training, and omits raw comments from reports/log output.
+- No database schema, migration, social permission, or existing record changed; no external AI calls or Spark JVM in FastAPI.
+
+### Frozen synthetic evaluation results
+
+- Fixture primary support is balanced: 12 per category. Primary accuracy **0.9333**; macro-F1 **0.9342**.
+- Primary precision / recall / F1: Question **0.8000 / 1.0000 / 0.8889**; Suggestion **1.0000 / 0.8333 / 0.9091**; Complaint **1.0000 / 0.9167 / 0.9565**; Appreciation **1.0000 / 0.9167 / 0.9565**; General **0.9231 / 1.0000 / 0.9600**.
+- Confusion matrix row/column order `Question, Suggestion, Complaint, Appreciation, General`: `[[12,0,0,0,0],[2,10,0,0,0],[1,0,11,0,0],[0,0,0,11,1],[0,0,0,0,12]]`.
+- Overlapping-category micro precision **0.9688**, recall **0.9394**, F1 **0.9538**; exact category-set accuracy **0.9167**. Expected versus detected multilabel counts: Question **15/16**, Suggestion **12/12**, Complaint **14/12**, Appreciation **13/11**, General **12/13**. These multi-label percentages/counts can overlap and are distinct from the primary distribution.
+- Four primary errors: one expected cue fell back to General (`a10`); two suggestion/question primary-precedence disagreements (`s03`, `s08`); one complaint/question primary-precedence disagreement (`c11`). Labels were not changed after evaluation.
+- Important limit: this tiny, artificial, single-author, English-only fixture measures rule consistency on authored examples only, not social-media performance or inter-annotator agreement. No confidence/probability or psychological inference is produced.
+
+### Verification
+
+- Focused Day 15 intent and CommentPilot tests: **26 passed** (the existing Starlette/httpx deprecation warning).
+- Full backend regression suite: **135 passed, 1 existing Starlette/httpx deprecation warning** in 57.34 seconds (finalization rerun).
+- Full ML/Spark suite: **22 passed** in 89.508 seconds under Python 3.11.9, PySpark 4.3.0 and JDK 21.0.13.1. Existing Windows `winutils.exe`/native Hadoop warnings and post-success `ERROR: Access denied` remain.
+- Frontend unit/request tests: **5 passed**. Production build: **passed** with Vite 7.3.8 (2,252 modules transformed).
+- Backend `.venv` and ML `.venv-ml` `pip check`: **passed** with no broken requirements.
+- `git diff --check`: passed. Ignore checks confirm the fixture is included while generated reports, models, local databases, upload files, credentials and environments remain excluded.
+- Browser tooling remains unavailable. Day 15 CommentPilot visual/manual acceptance and Day 13 BeforePost browser acceptance remain pending; no visual acceptance is claimed.
+
 
 ## Day 13 - BeforePost Phase A: on-demand caption sentiment preview (2026-12-17)
 

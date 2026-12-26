@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import event, func, select
 
-from backend.commentpilot.routes import analysis_limiter, get_sentiment_service
+from backend.commentpilot.routes import analysis_limiter, get_intent_service, get_sentiment_service
 from backend.main import app
 from backend.models import AnalysisResult, Block, Comment, Follow, Notification, Post, User
 from ml.sentiment_service import SentimentInputError
@@ -118,6 +118,13 @@ def test_owner_analysis_aggregates_visible_comments_without_writes(commentpilot_
     }
     assert result["engine"] == "VADER" and result["engine_version"] == "3.3.2"
     assert "largest groups were tied across positive, neutral, negative" in result["summary"]
+    assert result["primary_intent_distribution"]["Appreciation"]["count"] == 1
+    assert result["primary_intent_distribution"]["Complaint"]["count"] == 0
+    assert result["primary_intent_distribution"]["General"]["count"] == 2
+    assert result["question_count"] == result["suggestion_count"] == 0
+    assert result["complaint_count"] == 0
+    assert "Within the analyzed comments" in result["actionable_summary"]
+    assert result["intent_engine"] == "ViblyRuleBasedIntent"
     assert "email" not in response.text and "password_hash" not in response.text
     assert statements == []
 
@@ -189,7 +196,44 @@ def test_empty_comment_set_and_unavailable_comment_sets_are_safe(commentpilot_cl
     assert body["total_eligible_comments"] == body["analyzed_comments"] == 0
     assert body["comments"] == []
     assert all(item == {"count": 0, "percentage": 0.0} for item in body["distribution"].values())
+    assert all(item == {"count": 0, "percentage": 0.0} for item in body["primary_intent_distribution"].values())
+    assert all(item == {"count": 0, "percentage": 0.0} for item in body["detected_intent_distribution"].values())
+    assert body["question_count"] == body["suggestion_count"] == body["complaint_count"] == 0
     assert body["summary"] == "No eligible comments are available to analyze."
+    assert "no intent review summary" in body["actionable_summary"]
+
+
+def test_intent_aggregation_separates_primary_and_overlapping_category_counts(commentpilot_client, database):
+    owner = register(commentpilot_client, "pilot_intent_owner")
+    post = create_post(commentpilot_client)
+    _, Session = database
+    bodies = [
+        "Could you add captions?",
+        "Why does the upload keep freezing? Thanks for looking into this.",
+        "Thank you, this makes posting easier.",
+        "A photo from the park.",
+    ]
+    for body in bodies:
+        add_comment(Session, post["id"], owner["id"], body)
+    response = analyze(commentpilot_client, post["id"])
+    assert response.status_code == 200
+    result = response.json()
+    assert result["analyzed_comments"] == 4
+    assert result["primary_intent_distribution"]["Suggestion"] == {"count": 1, "percentage": 25.0}
+    assert result["primary_intent_distribution"]["Question"] == {"count": 1, "percentage": 25.0}
+    assert result["primary_intent_distribution"]["Appreciation"] == {"count": 1, "percentage": 25.0}
+    assert result["primary_intent_distribution"]["General"] == {"count": 1, "percentage": 25.0}
+    assert result["primary_intent_distribution"]["Complaint"] == {"count": 0, "percentage": 0.0}
+    assert result["question_count"] == result["detected_intent_distribution"]["Question"]["count"] == 2
+    assert result["suggestion_count"] == result["detected_intent_distribution"]["Suggestion"]["count"] == 1
+    assert result["complaint_count"] == result["detected_intent_distribution"]["Complaint"]["count"] == 1
+    comment_results = result["comments"]
+    assert comment_results[0]["primary_intent"] == "Suggestion"
+    assert "Question" in comment_results[0]["additional_intents"]
+    assert comment_results[1]["primary_intent"] == "Question"
+    assert "Complaint" in comment_results[1]["additional_intents"]
+    assert "Appreciation" in comment_results[1]["additional_intents"]
+    assert "Counts can overlap" in result["actionable_summary"] or "can overlap" in result["actionable_summary"]
 
 
 def test_analysis_is_bounded_and_discloses_deterministic_partial_selection(commentpilot_client, database, monkeypatch):
@@ -214,11 +258,18 @@ def test_analysis_is_bounded_and_discloses_deterministic_partial_selection(comme
             assert len(texts) == 500
             return [{"label": "neutral"} for _ in texts]
 
+    class FakeIntentService:
+        def analyze_batch(self, texts):
+            assert len(texts) == 500
+            return [{"primary_intent": "General", "additional_intents": [], "detected_intents": ["General"]} for _ in texts]
+
     app.dependency_overrides[get_sentiment_service] = lambda: FakeService()
+    app.dependency_overrides[get_intent_service] = lambda: FakeIntentService()
     try:
         response = analyze(commentpilot_client, post["id"])
     finally:
         app.dependency_overrides.pop(get_sentiment_service, None)
+        app.dependency_overrides.pop(get_intent_service, None)
     assert response.status_code == 200
     result = response.json()
     assert result["total_eligible_comments"] == 501
@@ -226,7 +277,11 @@ def test_analysis_is_bounded_and_discloses_deterministic_partial_selection(comme
     assert result["complete"] is False
     assert result["selection_method"] == "oldest_first_created_at_then_comment_id"
     assert "oldest 500 eligible comments" in result["summary"]
+    assert "501" not in result["summary"]
+    assert "the selected oldest 500 eligible comments (500 analyzed)" in result["summary"]
     assert result["distribution"]["neutral"] == {"count": 500, "percentage": 100.0}
+    assert result["primary_intent_distribution"]["General"] == {"count": 500, "percentage": 100.0}
+    assert "analyzed oldest 500-comment subset" in result["actionable_summary"]
     assert [item["body"] for item in result["comments"]][0] == "synthetic body 0"
     assert [item["body"] for item in result["comments"]][-1] == "synthetic body 499"
 

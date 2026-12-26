@@ -66,3 +66,20 @@
 .commentpilot-label.positive{background:#edf7f0;color:#276743}.commentpilot-label.negative{background:#fff0ef;color:#9b3f3a}
 .commentpilot-engine{display:block;padding-top:9px;color:#85858e;font-size:8px;line-height:1.5}
 @media(max-width:650px){.commentpilot-panel{margin-left:14px;margin-right:14px;padding:11px}.commentpilot-heading{align-items:flex-start}.commentpilot-heading>div{gap:5px;flex-wrap:wrap}.commentpilot-analyze{font-size:9px;padding:6px 7px}.commentpilot-distribution{gap:5px}.commentpilot-metric>div:first-child{align-items:flex-start;flex-direction:column;gap:2px}.commentpilot-comments{max-height:45vh}}
+.commentpilot-intents{margin:12px 0 8px}
+.commentpilot-intents h3,.commentpilot-overlap-heading{display:flex;align-items:baseline;gap:6px;margin:0 0 7px;font-size:10px;font-weight:650;color:#44444c}
+.commentpilot-intents h3 small,.commentpilot-overlap-heading small{font-size:8px;font-weight:400;color:#85858e}
+.commentpilot-intent-overview{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.commentpilot-intent-overview button{display:grid;gap:4px;padding:7px 5px;border:1px solid #e9e8ef;border-radius:6px;background:#fff;text-align:left;min-width:0}
+.commentpilot-intent-overview button.selected{border-color:#cfcaf5;background:#f5f4ff;color:#5148bb}
+.commentpilot-intent-overview span{font-size:8px;overflow-wrap:anywhere}.commentpilot-intent-overview b{font-size:9px;color:#33333a;font-variant-numeric:tabular-nums}
+.commentpilot-action-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:7px 0}
+.commentpilot-action-groups button{display:grid;gap:4px;min-width:0;padding:8px 7px;border:1px solid #e9e8ef;border-radius:6px;background:#fff;text-align:left}
+.commentpilot-action-groups button[aria-pressed="true"]{border-color:#cfcaf5;background:#f5f4ff}
+.commentpilot-action-groups b{font-size:9px;color:#3c3c44}.commentpilot-action-groups span{font-size:8px;color:#777781}
+.commentpilot-actionable-summary{margin:6px 0 9px;padding:7px 8px;border-radius:6px;background:#fff;font-size:9px;line-height:1.5;color:#65656e}
+.commentpilot-intent-filters{margin-top:5px}
+.commentpilot-labels{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px;max-width:130px}
+.commentpilot-intent-label,.commentpilot-intent-extra{padding:4px 6px;border-radius:14px;background:#eeedfa;color:#5148aa;font-size:8px;white-space:nowrap}
+.commentpilot-intent-extra{background:#f3f3f5;color:#6f6f78}
+@media(max-width:650px){.commentpilot-intent-overview{grid-template-columns:repeat(3,minmax(0,1fr))}.commentpilot-action-groups{gap:4px}.commentpilot-action-groups button{padding:7px 5px}.commentpilot-overlap-heading{display:grid;gap:2px}.commentpilot-labels{max-width:96px}}
